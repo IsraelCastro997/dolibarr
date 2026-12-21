@@ -2547,6 +2547,9 @@ while ($i < $imaxinloop) {
 					$filedir = $conf->order->multidir_output[$conf->entity].'/'.dol_sanitizeFileName($obj->ref);
 					$urlsource = $_SERVER['PHP_SELF'].'?id='.$obj->rowid;
 					print $formfile->getDocumentsLink($generic_commande->element, $filename, $filedir);
+					if ($obj->fk_statut >= Commande::STATUS_VALIDATED && isModEnabled('intervention') && isModEnabled('fractalyxserviceorder') && !$user->socid && $user->hasRight('ficheinter', 'lire')) {
+						print '<br><a href="'.DOL_URL_ROOT.'/commande/remision.php?id='.((int) $obj->rowid).'">Preparar remisión</a>';
+					}
 
 					print '</td>';
 					if (!$i) {

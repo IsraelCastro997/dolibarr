@@ -34,8 +34,8 @@ La plantilla **Fractalyx** imprime actualmente el bloque de mantenimiento en tod
 
 ## 4. Registrar el trabajo y generar la nota de remisión
 
-1. En el pedido validado, pulsa **Crear intervención** si aparece. En esta instalación esa opción requiere un pedido abierto con al menos un renglón de servicio.
-2. Si la opción no aparece, ve a **Ventas → Intervenciones → Intervención nueva**. Selecciona el mismo cliente y, en la ficha resultante, usa **Enlazar a…** para relacionar el pedido si está disponible para tu usuario.
+1. Pulsa **Preparar remisión** junto al número en la lista de pedidos o en la ficha del pedido validado. También puedes empezar desde una cotización firmada. Si aún no hay un pedido vinculado, Fractalyx te lleva a crearlo y te pide validarlo antes de preparar la remisión.
+2. Pulsa **Crear borrador de remisión**. Se copian el cliente y los renglones del pedido, y el PDF usa el mismo folio que el pedido. Si vuelves a pulsar **Preparar remisión**, se abre el borrador o la remisión existente.
 3. Captura la descripción del trabajo y los datos de recepción y entrega. En **Renglones de la remisión**, elige un **Producto del catálogo** o escribe una descripción libre. Completa cantidad, modelo y precio unitario según corresponda y pulsa **Añadir renglón**.
 4. Usa el **lápiz** junto a un renglón para corregirlo mientras la intervención esté en borrador. Si ya la validaste, usa la acción disponible para volver a borrador antes de editar.
 5. Pulsa **Generar remisión**. Abre el PDF cuyo nombre termina en **-remision.pdf** y comprueba cliente, cantidades, precios y total. Si cambiaste datos, pulsa **Generar remisión** otra vez para actualizar el archivo.

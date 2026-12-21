@@ -125,3 +125,6 @@ docs/superpowers/
 .zed_server/
 .ssh/
 .local/
+
+# Local notes on the Fractalyx menu
+/MENUS-OCULTOS.local.md

@@ -2064,6 +2064,10 @@ while ($i < $imaxinloop) {
 					$filedir = $conf->propal->multidir_output[$obj->entity].'/'.dol_sanitizeFileName($obj->ref);
 					$urlsource = $_SERVER['PHP_SELF'].'?id='.$obj->rowid;
 					print $formfile->getDocumentsLink($object->element, $filename, $filedir);
+					if ($object->status == Propal::STATUS_SIGNED && isModEnabled('order') && isModEnabled('intervention') && isModEnabled('fractalyxserviceorder')
+						&& !$user->socid && $user->hasRight('commande', 'lire') && $user->hasRight('ficheinter', 'lire')) {
+						print '<br><a href="'.DOL_URL_ROOT.'/commande/remision.php?propalid='.((int) $object->id).'">Preparar remisión</a>';
+					}
 					print '</td></tr></table>';
 
 					print "</td>\n";

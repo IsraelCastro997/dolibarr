@@ -3919,6 +3919,10 @@ if ($action == 'create') {
 				$arrayforbutaction = array();
 
 				// Create a sale order
+				if ($object->status == Propal::STATUS_SIGNED && isModEnabled('order') && isModEnabled('intervention') && isModEnabled('fractalyxserviceorder')
+					&& !$user->socid && $user->hasRight('commande', 'lire') && $user->hasRight('ficheinter', 'lire')) {
+					print '<a class="butAction" href="'.DOL_URL_ROOT.'/commande/remision.php?propalid='.((int) $object->id).'">Preparar remisión</a>';
+				}
 				$arrayforbutaction[] = array(
 					'lang' => 'orders',
 					'enabled' => (isModEnabled('order') && $object->status == Propal::STATUS_SIGNED),

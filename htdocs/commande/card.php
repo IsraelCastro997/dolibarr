@@ -3792,6 +3792,9 @@ if ($action == 'create' && $usercancreate) {
 		 */
 		if ($action != 'presend' && $action != 'editline') {
 			print '<div class="tabsAction">';
+			if ($object->status >= Commande::STATUS_VALIDATED && isModEnabled('intervention') && isModEnabled('fractalyxserviceorder') && !$user->socid && $user->hasRight('ficheinter', 'lire')) {
+				print '<a class="butAction" href="'.DOL_URL_ROOT.'/commande/remision.php?id='.((int) $object->id).'">Preparar remisión</a>';
+			}
 
 			$parameters = array();
 			$arrayforbutaction = array();

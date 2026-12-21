@@ -33,6 +33,14 @@ class pdf_fractalyxremision extends pdf_fractalyxserviceorder
 	{
 		$company = $this->emetteur;
 		$customer = $object->thirdparty;
+		$documentRef = $object->ref;
+		if (!$object->specimen && $object->fetchObjectLinked() >= 0) {
+			$orders = $object->linkedObjects['commande'] ?? array();
+			if (count($orders) === 1) {
+				$linkedOrder = reset($orders);
+				$documentRef = $linkedOrder->ref;
+			}
+		}
 		$date = ($object->array_options['options_fx_delivered'] ?? 0) ?: $object->datec;
 		$phone = $contact ? ($contact->phone_pro ?: $contact->phone_mobile) : ($customer->phone ?? '');
 		$address = trim(implode(' ', array_filter(array($customer->address ?? '', $customer->zip ?? '', $customer->town ?? ''))));
@@ -76,7 +84,7 @@ class pdf_fractalyxremision extends pdf_fractalyxserviceorder
 			$pdf->SetFont('', 'B', 12);
 			$pdf->MultiCell(53, 5, 'R E M I S I Ó N', 0, 'C', false, 1, 149, 10);
 			$pdf->RoundedRect(149, 16, 53, 13, 1.5);
-			$pdf->MultiCell(53, 12, 'No. '.$object->ref, 0, 'C', false, 1, 149, 16, true, 0, false, true, 12, 'M');
+			$pdf->MultiCell(53, 12, 'No. '.$documentRef, 0, 'C', false, 1, 149, 16, true, 0, false, true, 12, 'M');
 			$pdf->RoundedRect(149, 30, 53, 13, 1.5);
 			$pdf->SetFont('', 'B', 8);
 			foreach (array('DÍA' => 'd', 'MES' => 'm', 'AÑO' => 'Y') as $label => $format) {
