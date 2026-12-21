@@ -13,7 +13,6 @@ default.properties
 .gitmodules
 /.project
 /.pydevproject
-/.vscode
 .DS_Store
 *.iml
 *.orig
@@ -124,3 +123,4 @@ docs/superpowers/
 .zed_server/
 .ssh/
 .local/
+config.bat
