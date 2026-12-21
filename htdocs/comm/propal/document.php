@@ -104,7 +104,10 @@ $useLivePdf = $object->resolveDocumentModel() === 'fractalyx';
  */
 
 if ($object->id > 0) {
-	if ($useLivePdf && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, array('previewcurrentpdf', 'downloadcurrentpdf'), true)) {
+	$livePdf = GETPOST('livepdf', 'aZ09', 1);
+	$previewLivePdf = $livePdf === 'preview' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'previewcurrentpdf');
+	$downloadLivePdf = $livePdf === 'download' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'downloadcurrentpdf');
+	if ($useLivePdf && ($previewLivePdf || $downloadLivePdf)) {
 		require_once DOL_DOCUMENT_ROOT.'/core/modules/propale/doc/pdf_fractalyx.modules.php';
 		$hookmanager->initHooks(array('pdfgeneration'));
 		$model = new pdf_fractalyx($db);
@@ -115,7 +118,7 @@ if ($object->id > 0) {
 			getDolGlobalInt('MAIN_GENERATE_DOCUMENTS_HIDE_DESC'),
 			getDolGlobalInt('MAIN_GENERATE_DOCUMENTS_HIDE_REF')
 		);
-		$pdf->Output(dol_sanitizeFileName($object->ref).'.pdf', $action === 'downloadcurrentpdf' ? 'D' : 'I');
+		$pdf->Output(dol_sanitizeFileName($object->ref).'.pdf', $downloadLivePdf ? 'D' : 'I');
 		exit;
 	}
 	$object->fetch_thirdparty();
@@ -216,6 +219,12 @@ if ($object->id > 0) {
 	$permissiontoadd = $user->hasRight('propal', 'creer');
 	$permtoedit = $user->hasRight('propal', 'creer');
 	$param = '&id='.$object->id;
+	$documentListOptions = array();
+	if ($useLivePdf) {
+		$documentListOptions['livepdfname'] = dol_sanitizeFileName($object->ref).'.pdf';
+		$documentListOptions['livepdfpreview'] = dolBuildUrl(DOL_URL_ROOT.'/comm/propal/document.php', array('id' => $object->id, 'livepdf' => 'preview'));
+		$documentListOptions['livepdfdownload'] = dolBuildUrl(DOL_URL_ROOT.'/comm/propal/document.php', array('id' => $object->id, 'livepdf' => 'download'));
+	}
 	include DOL_DOCUMENT_ROOT.'/core/tpl/document_actions_post_headers.tpl.php';
 } else {
 	print $langs->trans("ErrorUnknown");

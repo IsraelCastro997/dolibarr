@@ -1334,7 +1334,7 @@ function get_left_menu_home($mainmenu, &$newmenu, $usemenuhider = 1, $leftmenu =
 				$langs->load("errors");
 				$warnpicto = img_warning($langs->trans("WarningMandatorySetupNotComplete"));
 			}
-			$newmenu->add(dolBuildUrl("/admin/modules.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Modules").$warnpicto, 1);
+			// $newmenu->add(dolBuildUrl("/admin/modules.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Modules").$warnpicto, 1);
 			$newmenu->add(dolBuildUrl("/admin/ihm.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("GUISetup"), 1);
 			$newmenu->add(dolBuildUrl("/admin/menus.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Menus"), 1);
 

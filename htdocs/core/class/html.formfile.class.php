@@ -1584,19 +1584,25 @@ class FormFile
 					print '<td class="minwidth200imp tdoverflowmax300" title="'.dolPrintHTMLForAttribute($file['name']).'">';
 
 					// Show file name with link to download
+					$livePdfRow = ($moreoptions['livepdfname'] ?? '') === $file['name']
+						&& !empty($moreoptions['livepdfdownload']) && !empty($moreoptions['livepdfpreview']);
 					//print "XX".$file['name'];	//$file['name'] must be utf8
 					print '<a class="paddingright valignmiddle" ';
 					if (getDolGlobalInt('MAIN_DISABLE_FORCE_SAVEAS') == 2) {
 						print 'target="_blank" ';
 					}
-					print 'href="'.DOL_URL_ROOT.'/document.php?modulepart='.urlencode($modulepart);
-					if ($forcedownload) {
-						print '&attachment=1';
+					if ($livePdfRow) {
+						print 'href="'.dol_escape_htmltag($moreoptions['livepdfdownload']);
+					} else {
+						print 'href="'.DOL_URL_ROOT.'/document.php?modulepart='.urlencode($modulepart);
+						if ($forcedownload) {
+							print '&attachment=1';
+						}
+						if (!empty($object->entity)) {
+							print '&entity='.((int) $object->entity);
+						}
+						print '&file='.urlencode($filepath);
 					}
-					if (!empty($object->entity)) {
-						print '&entity='.((int) $object->entity);
-					}
-					print '&file='.urlencode($filepath);
 					print '">';
 					print img_mime($file['name'], $file['name'].' ('.dol_print_size($file['size'], 0, 0).')', 'inline-block valignmiddle paddingright');
 					if ($showrelpart == 1) {
@@ -1623,7 +1629,12 @@ class FormFile
 					}
 					// Preview link
 					if (!$editline) {
-						print $this->showPreview($file, $modulepart, $filepath, 0, '&entity='.(empty($object->entity) ? $conf->entity : $object->entity));
+						if ($livePdfRow) {
+							$previewLabel = dol_escape_htmltag($langs->transnoentities('Preview'));
+							print '<a class="pictopreview" href="'.dol_escape_htmltag($moreoptions['livepdfpreview']).'" target="_blank" rel="noopener" title="'.$previewLabel.'" aria-label="'.$previewLabel.'">'.img_picto('', 'search-plus', 'class="pictofixedwidth"').'</a>';
+						} else {
+							print $this->showPreview($file, $modulepart, $filepath, 0, '&entity='.(empty($object->entity) ? $conf->entity : $object->entity));
+						}
 					}
 
 					// Previous versions of the file, kept when it was replaced by an upload (see MAIN_DOCUMENT_KEEP_VERSIONS)
