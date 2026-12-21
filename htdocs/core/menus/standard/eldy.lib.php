@@ -319,41 +319,6 @@ function print_eldy_menu($db, $atarget, $type_user, &$tabMenu, &$menu, $noout = 
 		'submenus' => array(),
 	);
 
-	// Billing - Financial
-	$tmpentry = array(
-		'enabled' => (int) (
-			isModEnabled('invoice') ||
-			isModEnabled('don') ||
-			isModEnabled('tax') ||
-			isModEnabled('salaries') ||
-			isModEnabled('supplier_invoice') ||
-			isModEnabled('loan') ||
-			isModEnabled('margin')
-		) ? 1 : 0,
-		'perms' => (string) (int) ($user->hasRight('facture', 'lire') || $user->hasRight('don', 'contact', 'lire')
-			|| $user->hasRight('tax', 'charges', 'lire') || $user->hasRight('salaries', 'read')
-			|| $user->hasRight('fournisseur', 'facture', 'lire') || $user->hasRight('loan', 'read') || $user->hasRight('margins', 'liretous')),
-		'module' => 'facture|supplier_invoice|don|tax|salaries|loan'
-	);
-	$menu_arr[] = array(
-		'name' => 'Compta',
-		'link' => dolBuildUrl('/compta/index.php', ['mainmenu' => 'billing', 'leftmenu' => '']),
-		'title' =>  "MenuFinancial",
-		'level' => 0,
-		'enabled' => (int) ($showmode = isVisibleToUserType($type_user, $tmpentry, $listofmodulesforexternal)),
-		'target' => $atarget,
-		'mainmenu' => "billing",
-		'leftmenu' => '',
-		'position' => 50,
-		'id' => $id,
-		'idsel' => 'billing',
-		'classname' =>  $classname = (!empty($_SESSION["mainmenu"]) && $_SESSION["mainmenu"] == "billing") ? 'class="tmenusel"' : 'class="tmenu"',
-		'prefix' => img_picto('', 'bill', 'class="fa-fw pictofixedwidth"'),
-		'session' => ((!empty($_SESSION["mainmenu"]) && $_SESSION["mainmenu"] == "billing") ? 0 : 1),
-		'loadLangs' => array("compta"),
-		'submenus' => array(),
-	);
-
 	// Bank
 	$tmpentry = array(
 		'enabled' => (int) (isModEnabled('bank') || isModEnabled('prelevement')),
@@ -1364,44 +1329,6 @@ function get_left_menu_home($mainmenu, &$newmenu, $usemenuhider = 1, $leftmenu =
 			$newmenu->add(dolBuildUrl("/admin/sms.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("SMS"), 1);
 			$newmenu->add(dolBuildUrl("/admin/dict.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Dictionary"), 1);
 			$newmenu->add(dolBuildUrl("/admin/const.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("OtherSetup"), 1);
-		}
-
-		// System tools
-		$newmenu->add(dolBuildUrl('/admin/tools/index.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("AdminTools"), 0, $user->admin, '', $mainmenu, 'admintools', 0, '', '', '', '<i class="fa fa-server fa-fw paddingright pictofixedwidth"></i>');
-		if ($usemenuhider || empty($leftmenu) || preg_match('/^admintools/', $leftmenu)) {
-			// Load translation files required by the page
-			$langs->loadLangs(array('admin'));
-
-			$newmenu->add(dolBuildUrl('/admin/system/dolibarr.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools_info']), $langs->trans('InfoDolibarr'), 1);
-			if ($usemenuhider || empty($leftmenu) || $leftmenu == 'admintools_info') {
-				$newmenu->add(dolBuildUrl('/admin/system/modules.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools_info']), $langs->trans('Modules'), 2);
-				$newmenu->add(dolBuildUrl('/admin/triggers.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools_info']), $langs->trans('Triggers'), 2);
-				// The page to check files integrity depends on the unalterable log module enabled
-				$pathtofilecheck = '/blockedlog/admin/filecheck.php';
-				if (isModEnabled('blockedlogcert')) {
-					$pathtofilecheck = '/blockedlogcert/admin/filecheck.php';
-				}
-				$newmenu->add(dolBuildUrl($pathtofilecheck, ['mainmenu' => 'home', 'leftmenu' => 'admintools_info']), $langs->trans('FileCheck'), 2);
-				$newmenu->add(dolBuildUrl('/admin/system/about.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools_info']), $langs->trans('ExternalResources'), 2);
-			}
-			$newmenu->add(dolBuildUrl('/admin/system/browser.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans('InfoBrowser'), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/os.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans('InfoOS'), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/web.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans('InfoWebServer'), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/phpinfo.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans('InfoPHP'), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/database.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans('InfoDatabase'), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/perf.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("InfoPerf"), 1);
-			$newmenu->add(dolBuildUrl('/admin/system/security.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("InfoSecurity"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/listevents.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("Audit"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/listsessions.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("Sessions"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/dolibarr_export.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("Backup"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/dolibarr_import.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("Restore"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/update.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("MenuUpgrade"), 1);
-			$newmenu->add(dolBuildUrl('/admin/tools/purge.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("Purge"), 1);
-
-			if (isModEnabled('product') || isModEnabled('service')) {
-				$langs->load("products");
-				$newmenu->add(dolBuildUrl('/product/admin/product_tools.php', ['mainmenu' => 'home', 'leftmenu' => 'admintools']), $langs->trans("ProductVatMassChange"), 1, $user->admin);
-			}
 		}
 
 		$newmenu->add(dolBuildUrl('/user/home.php', ['leftmenu' => 'users']), $langs->trans("MenuUsersAndGroups"), 0, $user->hasRight('user', 'user', 'read'), '', $mainmenu, 'users', 0, '', '', '', img_picto('', 'user', 'class="paddingright pictofixedwidth"'));
