@@ -129,6 +129,9 @@ $permissiontoadd = $user->hasRight('ficheinter', 'creer');
 $permissiontoeditextra = $permissiontoadd;
 $remisionModelFile = DOL_DOCUMENT_ROOT.'/custom/fractalyxserviceorder/core/modules/fichinter/doc/pdf_fractalyxremision.modules.php';
 $canRenderRemision = $permissiontoread && $object->id > 0 && is_readable($remisionModelFile);
+$remisionWorkspace = $canRenderRemision && $object->resolveDocumentModel() === 'fractalyxremision';
+$remisionPreviewUrl = $canRenderRemision ? dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'preview')) : '';
+$remisionDownloadUrl = $canRenderRemision ? dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'download')) : '';
 $liveRemision = GETPOST('remisionpdf', 'aZ09', 1);
 if ($canRenderRemision && in_array($liveRemision, array('preview', 'download'), true)) {
 	require_once $remisionModelFile;
@@ -1108,7 +1111,7 @@ if ($action == 'create') {
 }
 $help_url = 'EN:Module_Interventions|FR:Module_Fiches_d\'interventions';
 
-llxHeader('', $title, $help_url, '', 0, 0, '', '', '', 'mod-fichinter page-card');
+llxHeader('', $title, $help_url, '', 0, 0, '', $remisionWorkspace ? array('/fichinter/remision.css') : '', '', 'mod-fichinter page-card');
 
 // Create new intervention
 if ($action == 'create') {
@@ -1597,6 +1600,29 @@ if ($action == 'create') {
 	$morehtmlref .= '</div>';
 
 	dol_banner_tab($object, 'ref', $linkback, 1, 'ref', 'ref', $morehtmlref);
+	if ($remisionWorkspace && !in_array($action, array('presend', 'editline', 'editdescription'), true)) {
+		$draft = $object->status == Fichinter::STATUS_DRAFT;
+		$advanced = getDolGlobalString('MAIN_USE_ADVANCED_PERMS');
+		$canValidate = $advanced ? $user->hasRight('ficheinter', 'ficheinter_advance', 'validate') : $permissiontoadd;
+		$canEdit = $advanced ? $user->hasRight('ficheinter', 'ficheinter_advance', 'unvalidate') : $permissiontoadd;
+		print '<section class="fx-remision-toolbar" aria-label="Acciones de remisión">';
+		print '<div class="fx-remision-heading"><h2>Nota de remisión</h2>';
+		print '<span>'.($draft ? 'Revisa los renglones antes de validar.' : 'Consulta o descarga el PDF con los datos guardados.').'</span></div>';
+		print '<div class="fx-remision-actions">';
+		if ($draft && $permissiontoadd && getDolGlobalString('FICHINTER_DISABLE_DETAILS') != '1') {
+			print '<a class="fx-remision-button'.(empty($object->lines) ? ' fx-remision-primary' : '').'" href="#nuevo-renglon">Añadir renglón</a>';
+		}
+		if ($draft && $canValidate && (!empty($object->lines) || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '1')) {
+			$url = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'action' => 'validate'), true);
+			print '<a class="fx-remision-button fx-remision-primary" href="'.dol_escape_htmltag($url).'">Validar remisión</a>';
+		} elseif ($object->status == Fichinter::STATUS_VALIDATED && $canEdit) {
+			$url = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'action' => 'modify'), true);
+			print '<a class="fx-remision-button" href="'.dol_escape_htmltag($url).'">Editar remisión</a>';
+		}
+		print '<a class="fx-remision-button" href="'.dol_escape_htmltag($remisionPreviewUrl).'" target="_blank" rel="noopener">Vista previa</a>';
+		print '<a class="fx-remision-button'.($draft ? '' : ' fx-remision-primary').'" href="'.dol_escape_htmltag($remisionDownloadUrl).'">Descargar PDF</a>';
+		print '</div></section>';
+	}
 
 
 	print '<div class="fichecenter">';
@@ -1768,7 +1794,7 @@ if ($action == 'create') {
 		$sql .= ' ft.date as date_intervention';
 		$sql .= ' FROM '.MAIN_DB_PREFIX.'fichinterdet as ft';
 		$sql .= ' WHERE ft.fk_fichinter = '.((int) $object->id);
-		if (getDolGlobalString('FICHINTER_HIDE_EMPTY_DURATION')) {
+		if (!$remisionWorkspace && getDolGlobalString('FICHINTER_HIDE_EMPTY_DURATION')) {
 			$sql .= ' AND ft.duree <> 0';
 		}
 		$sql .= ' ORDER BY ft.rang ASC, ft.date ASC, ft.rowid';
@@ -1778,9 +1804,12 @@ if ($action == 'create') {
 			$num = $db->num_rows($resql);
 			$i = 0;
 
+			if ($remisionWorkspace) {
+				print '<div class="fx-remision-lines-scroll">';
+			}
 			if ($num) {
 				print '<br>';
-				print '<table class="noborder centpercent">';
+				print '<table class="noborder centpercent'.($remisionWorkspace ? ' fx-remision-lines' : '').'">';
 				print '<tr class="liste_titre">';
 
 				// No.
@@ -1788,11 +1817,20 @@ if ($action == 'create') {
 					print '<td width="5" class="center linecolnum"></td>';
 				}
 
-				print '<td class="liste_titre">'.$langs->trans('Description').'</td>';
-				print '<td class="liste_titre center">'.$langs->trans('Date').'</td>';
-				print '<td class="liste_titre right">'.(!getDolGlobalString('FICHINTER_WITHOUT_DURATION') ? $langs->trans('Duration') : '').'</td>';
-				print '<td class="liste_titre">&nbsp;</td>';
-				print '<td class="liste_titre">&nbsp;</td>';
+				if ($remisionWorkspace) {
+					print '<th scope="col">Producto o servicio</th>';
+					print '<th scope="col">Modelo o capacidad</th>';
+					print '<th scope="col" class="right">Cantidad</th>';
+					print '<th scope="col" class="right">Precio unitario</th>';
+					print '<th scope="col" class="right">Importe</th>';
+					print '<th scope="col" colspan="2" class="center">Acciones</th>';
+				} else {
+					print '<td class="liste_titre">'.$langs->trans('Description').'</td>';
+					print '<td class="liste_titre center">'.$langs->trans('Date').'</td>';
+					print '<td class="liste_titre right">'.(!getDolGlobalString('FICHINTER_WITHOUT_DURATION') ? $langs->trans('Duration') : '').'</td>';
+					print '<td class="liste_titre">&nbsp;</td>';
+					print '<td class="liste_titre">&nbsp;</td>';
+				}
 				print "</tr>\n";
 			}
 			while ($i < $num) {
@@ -1810,7 +1848,7 @@ if ($action == 'create') {
 						$line_color = $object->getSubtotalColors($objp->duree);
 						$line_options = !empty($objp->extraparams) ? (array) json_decode($objp->extraparams, true) : array();
 						$line_options = $line_options['subtotal'] ?? array();
-						print '<td colspan="3" ><strong>'.dol_htmlentitiesbr($objp->description).'</strong>';
+						print '<td colspan="'.($remisionWorkspace ? 5 : 3).'"><strong>'.dol_htmlentitiesbr($objp->description).'</strong>';
 						if (array_key_exists('titleshowuponpdf', $line_options)) {
 							echo '&nbsp;' . img_picto($langs->trans("ShowUPOnPDF"), 'invoicing');
 						}
@@ -1821,6 +1859,33 @@ if ($action == 'create') {
 							echo '&nbsp;' . img_picto($langs->trans("ForcePageBreak"), 'file');
 						}
 						print "</td>";
+					} elseif ($remisionWorkspace) {
+						$objectline = new FichinterLigne($db);
+						$objectline->fetch($objp->rowid);
+						$objectline->fetch_optionals();
+						$fields = $objectline->array_options;
+						$quantity = $fields['options_fx_qty'] ?? null;
+						$model = trim((string) ($fields['options_fx_model'] ?? ''));
+						$unitPrice = $fields['options_fx_unit_price'] ?? null;
+						$hasQuantity = is_numeric($quantity) && $quantity > 0;
+						$hasUnitPrice = is_numeric($unitPrice);
+						$currency = dol_escape_htmltag($langs->getCurrencySymbol($conf->currency));
+						$description = trim($objp->description);
+						$descriptionLines = preg_split('/\R/', $description);
+						if (count($descriptionLines) === 2 && trim($descriptionLines[0]) === trim($descriptionLines[1])) {
+							$description = trim($descriptionLines[0]);
+						}
+
+						print '<td class="fx-remision-description" id="'.$objp->rowid.'">'.dol_htmlentitiesbr($description);
+						if (!empty($fields['options_fx_agent'])) {
+							$extrafields->fetch_name_optionals_label($objectline->table_element);
+							print $objectline->showOptionals($extrafields, 'view', array('onlykey' => 'fx_agent'), '', '', '1', 'line');
+						}
+						print '</td>';
+						print '<td class="fx-remision-model">'.($model !== '' ? dol_escape_htmltag($model) : '&mdash;').'</td>';
+						print '<td class="right fx-remision-number">'.($hasQuantity ? dol_escape_htmltag((string) $quantity) : '&mdash;').'</td>';
+						print '<td class="right fx-remision-number">'.($hasUnitPrice ? price($unitPrice).' '.$currency : '&mdash;').'</td>';
+						print '<td class="right fx-remision-number fx-remision-amount">'.($hasQuantity && $hasUnitPrice ? price(price2num($quantity * $unitPrice, 'MT')).' '.$currency : '&mdash;').'</td>';
 					} else {
 						print '<td>';
 						print '<a name="'.$objp->rowid.'"></a>'; // Anchor to return to the line
@@ -1851,11 +1916,11 @@ if ($action == 'create') {
 					}
 					// Icon to edit and delete
 					if ($object->status == 0 && $permissiontoadd) {
-						print '<td class="center">';
-						print '<a class="editfielda marginrightonly" href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=editline&token='.newToken().'&line_id='.$objp->rowid.'#'.$objp->rowid.'">';
+						print '<td class="center'.($remisionWorkspace ? ' nowrap' : '').'">';
+						print '<a class="editfielda marginrightonly"'.($remisionWorkspace ? ' aria-label="Editar renglón" title="Editar renglón"' : '').' href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=editline&token='.newToken().'&line_id='.$objp->rowid.'#'.$objp->rowid.'">';
 						print img_edit();
 						print '</a>';
-						print '<a class="marginleftonly" href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=ask_deleteline&token='.newToken().'&line_id='.$objp->rowid.'">';
+						print '<a class="marginleftonly"'.($remisionWorkspace ? ' aria-label="Eliminar renglón" title="Eliminar renglón"' : '').' href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=ask_deleteline&token='.newToken().'&line_id='.$objp->rowid.'">';
 						print img_delete();
 						print '</a></td>';
 						print '<td class="center">';
@@ -1931,7 +1996,7 @@ if ($action == 'create') {
 					}
 					print '</td>';
 
-					print '<td class="center" colspan="5" valign="center">';
+					print '<td class="center" colspan="'.($remisionWorkspace ? 4 : 5).'" valign="center">';
 					print '<input type="submit" class="button buttongen marginbottomonly button-save" name="save" value="'.$langs->trans("Save").'">';
 					print '<input type="submit" class="button buttongen marginbottomonly button-cancel" name="cancel" value="'.$langs->trans("Cancel").'"></td>';
 					print '</tr>'."\n";
@@ -1942,9 +2007,18 @@ if ($action == 'create') {
 
 			$db->free($resql);
 
+			if ($remisionWorkspace) {
+				if ($num) {
+					print '</table>';
+				}
+				print '</div>';
+			}
+
 			// Add new line
 			if ($object->status == 0 && $permissiontoadd && $action != 'editline' && (!getDolGlobalString('FICHINTER_DISABLE_DETAILS') || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '2')) {
-				if (!$num) {
+				if ($remisionWorkspace) {
+					print '<table class="noborder centpercent fx-remision-add">';
+				} elseif (!$num) {
 					print '<br>';
 					print '<table class="noborder centpercent">';
 					print '<tr class="liste_titre">';
@@ -1966,11 +2040,16 @@ if ($action == 'create') {
 				print '<tr class="oddeven nohover">'."\n";
 
 				// No.
-				if (getDolGlobalString('MAIN_VIEW_LINE_NUMBER')) {
+				if (!$remisionWorkspace && getDolGlobalString('MAIN_VIEW_LINE_NUMBER')) {
 					print '<td class="center linecolnum">'.($i + 1).'</td>';
 				}
 
-				print '<td>';
+				if ($remisionWorkspace) {
+					print '<td>';
+					print '<div id="nuevo-renglon" class="fx-remision-editor"><h3>Nuevo renglón</h3>';
+				} else {
+					print '<td>';
+				}
 				// editeur wysiwyg
 				if (isModEnabled('fractalyxserviceorder') && isModEnabled('product')) {
 					print '<div class="marginbottomonly"><label for="remision_product_id">Producto del catálogo</label><br>';
@@ -1978,9 +2057,14 @@ if ($action == 'create') {
 					print '</div>';
 				}
 				if (!getDolGlobalString('FICHINTER_EMPTY_LINE_DESC')) {
-					require_once DOL_DOCUMENT_ROOT.'/core/class/doleditor.class.php';
-					$doleditor = new DolEditor('np_desc', GETPOST('np_desc', 'restricthtml'), '', 100, 'dolibarr_details', '', false, true, getDolGlobalString('FCKEDITOR_ENABLE_DETAILS'), ROWS_2, '90%');
-					$doleditor->Create();
+					if ($remisionWorkspace) {
+						print '<label for="np_desc">Descripción u observaciones</label>';
+						print '<textarea id="np_desc" name="np_desc" rows="3">'.dol_escape_htmltag(GETPOST('np_desc', 'restricthtml')).'</textarea>';
+					} else {
+						require_once DOL_DOCUMENT_ROOT.'/core/class/doleditor.class.php';
+						$doleditor = new DolEditor('np_desc', GETPOST('np_desc', 'restricthtml'), '', 100, 'dolibarr_details', '', false, true, getDolGlobalString('FCKEDITOR_ENABLE_DETAILS'), ROWS_2, '90%');
+						$doleditor->Create();
+					}
 				}
 
 				$objectline = new FichinterLigne($db);
@@ -1996,10 +2080,10 @@ if ($action == 'create') {
 					}
 				}
 
-				print '</td>';
+				print $remisionWorkspace ? '<div class="fx-remision-line-details">' : '</td>';
 
 				// Date intervention
-				print '<td class="center nowrap">';
+				print $remisionWorkspace ? '<div><label for="di">Fecha del renglón</label><br>' : '<td class="center nowrap">';
 				$now = dol_now();
 				$timearray = dol_getdate($now + getDolGlobalInt('FICHINTER_DEFAULT_START', 0));
 				if (!GETPOSTINT('diday')) {
@@ -2016,11 +2100,14 @@ if ($action == 'create') {
 				} else {
 					print $form->selectDate($timewithnohour, 'di', 1, 1, 0, "addinter");
 				}
-				print '</td>';
+				print $remisionWorkspace ? '</div>' : '</td>';
 
 				// Duration
-				print '<td class="right">';
+				print $remisionWorkspace ? '<div>' : '<td class="right">';
 				if (!getDolGlobalString('FICHINTER_WITHOUT_DURATION')) {
+					if ($remisionWorkspace) {
+						print '<label for="select_durationhour">Duración del servicio</label><br>';
+					}
 					$selectmode = 'select';
 					if (getDolGlobalString('INTERVENTION_ADDLINE_FREEDUREATION')) {
 						$selectmode = 'text';
@@ -2028,18 +2115,21 @@ if ($action == 'create') {
 					$defaultDuration = getDolGlobalInt('FICHINTER_DEFAULT_DURATION', 3600);
 					$form->select_duration('duration', (!GETPOSTINT('durationhour') && !GETPOSTINT('durationmin')) ? $defaultDuration : (60 * 60 * GETPOSTINT('durationhour') + 60 * GETPOSTINT('durationmin')), 0, $selectmode);
 				}
-				print '</td>';
-
 				$addLineLabel = isModEnabled('fractalyxserviceorder') ? 'Añadir renglón' : $langs->trans('Add');
-				print '<td class="center" valign="middle" colspan="3"><input type="submit" class="button button-add" value="'.$addLineLabel.'" name="addline"></td>';
+				if ($remisionWorkspace) {
+					print '</div><div class="fx-remision-line-submit"><button type="submit" class="fx-remision-button fx-remision-primary" name="addline" value="1">'.dol_escape_htmltag($addLineLabel).'</button></div>';
+					print '</div></div></td>';
+				} else {
+					print '</td><td class="center" valign="middle" colspan="3"><input type="submit" class="button button-add" value="'.$addLineLabel.'" name="addline"></td>';
+				}
 				print '</tr>';
 
-				if (!$num) {
+				if (!$num || $remisionWorkspace) {
 					print '</table>';
 				}
 			}
 
-			if ($num) {
+			if ($num && !$remisionWorkspace) {
 				print '</table>';
 			}
 		} else {
@@ -2058,6 +2148,9 @@ if ($action == 'create') {
 	 * Actions buttons
 	 */
 
+	if ($remisionWorkspace && !in_array($action, array('presend', 'editline', 'editdescription'), true)) {
+		print '<details class="fx-remision-secondary"><summary>Más acciones</summary>';
+	}
 	print '<div class="tabsAction">';
 
 	$parameters = array();
@@ -2100,7 +2193,7 @@ if ($action == 'create') {
 				}
 
 				// Validate
-				if ($object->status == Fichinter::STATUS_DRAFT && (count($object->lines) > 0 || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '1')) {
+				if (!$remisionWorkspace && $object->status == Fichinter::STATUS_DRAFT && (count($object->lines) > 0 || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '1')) {
 					if ((!getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $permissiontoadd) || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('ficheinter', 'ficheinter_advance', 'validate'))) {
 						print '<div class="inline-block divButAction"><a class="butAction" href="card.php?id='.$object->id.'&action=validate&token='.newToken().'">'.$langs->trans("Validate").'</a></div>';
 					} else {
@@ -2109,7 +2202,7 @@ if ($action == 'create') {
 				}
 
 				// Modify
-				if ($object->status == Fichinter::STATUS_VALIDATED && ((!getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $permissiontoadd) || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('ficheinter', 'ficheinter_advance', 'unvalidate')))) {
+				if (!$remisionWorkspace && $object->status == Fichinter::STATUS_VALIDATED && ((!getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $permissiontoadd) || (getDolGlobalString('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('ficheinter', 'ficheinter_advance', 'unvalidate')))) {
 					print '<div class="inline-block divButAction"><a class="butAction" href="card.php?id='.$object->id.'&action=modify&token='.newToken().'">';
 					if (!getDolGlobalString('FICHINTER_DISABLE_DETAILS') || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '2') {
 						print $langs->trans("Modify");
@@ -2226,11 +2319,17 @@ if ($action == 'create') {
 	print '</div>';
 
 	// Select mail models is same action as presend
+	if ($remisionWorkspace && !in_array($action, array('presend', 'editline', 'editdescription'), true)) {
+		print '</details>';
+	}
 	if (GETPOST('modelselected')) {
 		$action = 'presend';
 	}
 
 	if ($action != 'presend') {
+		if ($remisionWorkspace) {
+			print '<details class="fx-remision-secondary"><summary>Archivos, vínculos y actividad</summary>';
+		}
 		print '<div class="fichecenter"><div class="fichehalfleft">';
 
 		/*
@@ -2243,19 +2342,21 @@ if ($action == 'create') {
 		$delallowed = $permissiontoadd;
 		$liveDocumentUrls = array();
 		if ($canRenderRemision) {
-			$preview = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'preview'));
-			$download = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'download'));
+			$preview = $remisionPreviewUrl;
+			$download = $remisionDownloadUrl;
 			$remisionLinks = array('name' => $filename.'-remision.pdf', 'preview' => $preview, 'download' => $download);
 			$liveDocumentUrls[$filename.'-remision.pdf'] = $remisionLinks;
 			if ($object->resolveDocumentModel() === 'fractalyxremision') {
 				$liveDocumentUrls[$filename.'.pdf'] = $remisionLinks;
 			}
-			print '<div class="tabsAction">';
-			print '<a class="butAction" href="'.dol_escape_htmltag($preview).'" target="_blank" rel="noopener">Previsualizar remisión</a> ';
-			print '<a class="butAction" href="'.dol_escape_htmltag($download).'">Descargar remisión</a>';
-			print '</div>';
+			if (!$remisionWorkspace) {
+				print '<div class="tabsAction">';
+				print '<a class="butAction" href="'.dol_escape_htmltag($preview).'" target="_blank" rel="noopener">Previsualizar remisión</a> ';
+				print '<a class="butAction" href="'.dol_escape_htmltag($download).'">Descargar remisión</a>';
+				print '</div>';
+			}
 		}
-		if ($permissiontoadd && isModEnabled('fractalyxserviceorder')) {
+		if (!$remisionWorkspace && $permissiontoadd && isModEnabled('fractalyxserviceorder')) {
 			print '<a class="butAction" href="#renglones-remision">Ver renglones de la remisión</a> ';
 			print '<form method="POST" class="tabsAction" action="'.dol_escape_htmltag($urlsource).'">';
 			print '<input type="hidden" name="token" value="'.newToken().'">';
@@ -2300,6 +2401,9 @@ if ($action == 'create') {
 		$somethingshown = $formactions->showactions($object, 'fichinter', $socid, 1, '', $MAXEVENT, '', $morehtmlcenter); // Show all action for thirdparty
 
 		print '</div></div>';
+		if ($remisionWorkspace) {
+			print '</details>';
+		}
 	}
 
 	// Presend form
