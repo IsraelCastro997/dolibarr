@@ -12,7 +12,6 @@ default.properties
 .gitmodules
 /.project
 /.pydevproject
-/.vscode
 .DS_Store
 *.iml
 *.orig
@@ -113,3 +112,4 @@ docs/superpowers/
 .worktrees/
 /AGENTS.md
 /CLAUDE.md
+config.bat
