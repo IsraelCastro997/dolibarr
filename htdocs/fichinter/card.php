@@ -601,12 +601,25 @@ if (empty($reshook)) {
 			dol_print_error($db, $object->error);
 		}
 	} elseif ($action == "addline" && $permissiontoadd) {
-		// Add line
-		if (!GETPOST('np_desc', 'restricthtml') && !getDolGlobalString('FICHINTER_EMPTY_LINE_DESC')) {
+		$desc = GETPOST('np_desc', 'restricthtml');
+		$catalogProduct = null;
+		$catalogProductId = GETPOSTINT('remision_product_id');
+		if ($object->status == Fichinter::STATUS_DRAFT && isModEnabled('fractalyxserviceorder') && isModEnabled('product') && $catalogProductId > 0) {
+			require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
+			$product = new Product($db);
+			if ($product->fetch($catalogProductId) <= 0 || !$product->status) {
+				setEventMessages($langs->trans('ErrorProductNotFound'), null, 'errors');
+				$error++;
+			} else {
+				$catalogProduct = $product;
+				$desc = dol_concatdesc(dol_escape_htmltag($product->label), $desc);
+			}
+		}
+		if (!$desc && !getDolGlobalString('FICHINTER_EMPTY_LINE_DESC')) {
 			$mesg = $langs->trans("ErrorFieldRequired", $langs->transnoentitiesnoconv("Description"));
 			$error++;
 		}
-		if (!getDolGlobalString('FICHINTER_WITHOUT_DURATION') && !GETPOSTINT('durationhour') && !GETPOSTINT('durationmin')) {
+		if (!$catalogProduct && !getDolGlobalString('FICHINTER_WITHOUT_DURATION') && !GETPOSTINT('durationhour') && !GETPOSTINT('durationmin')) {
 			$mesg = $langs->trans("ErrorFieldRequired", $langs->transnoentitiesnoconv("Duration"));
 			$error++;
 		}
@@ -617,13 +630,19 @@ if (empty($reshook)) {
 		if (!$error) {
 			$db->begin();
 
-			$desc = GETPOST('np_desc', 'restricthtml');
 			$date_intervention = dol_mktime(GETPOSTINT('dihour'), GETPOSTINT('dimin'), 0, GETPOSTINT('dimonth'), GETPOSTINT('diday'), GETPOSTINT('diyear'));
 			$duration = !getDolGlobalString('FICHINTER_WITHOUT_DURATION') ? convertTime2Seconds(GETPOSTINT('durationhour'), GETPOSTINT('durationmin')) : 0;
 
 			// Extrafields
 			$extrafields->fetch_name_optionals_label($object->table_element_line);
 			$array_options = $extrafields->getOptionalsFromPost($object->table_element_line);
+			if ($catalogProduct) {
+				$array_options['options_fx_qty'] = ($array_options['options_fx_qty'] ?? 0) ?: 1;
+				$array_options['options_fx_model'] = ($array_options['options_fx_model'] ?? '') ?: $catalogProduct->ref;
+				if (trim((string) GETPOST('options_fx_unit_price', 'alphanohtml')) === '') {
+					$array_options['options_fx_unit_price'] = $catalogProduct->price;
+				}
+			}
 
 			$result = $object->addline(
 				$user,
@@ -1712,6 +1731,16 @@ if ($action == 'create') {
 
 	// Line of interventions
 	if (!getDolGlobalString('FICHINTER_DISABLE_DETAILS') || getDolGlobalString('FICHINTER_DISABLE_DETAILS') == '2') {
+		if (isModEnabled('fractalyxserviceorder')) {
+			print '<div id="renglones-remision" class="marginbottomonly">';
+			print '<strong>Renglones de la remisión</strong><br>';
+			if ($object->status == Fichinter::STATUS_DRAFT && $permissiontoadd) {
+				print 'Elige un producto para añadirlo o escribe una descripción libre. Para corregir un renglón guardado, usa su lápiz.';
+			} else {
+				print 'Para corregir los renglones, vuelve a poner la intervención en borrador.';
+			}
+			print '</div>';
+		}
 		print '<form action="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'" name="addinter" method="post">';
 		print '<input type="hidden" name="token" value="'.newToken().'">';
 		print '<input type="hidden" name="id" value="'.$object->id.'">';
@@ -1933,6 +1962,11 @@ if ($action == 'create') {
 
 				print '<td>';
 				// editeur wysiwyg
+				if (isModEnabled('fractalyxserviceorder') && isModEnabled('product')) {
+					print '<div class="marginbottomonly"><label for="remision_product_id">Producto del catálogo</label><br>';
+					$form->select_produits(GETPOSTINT('remision_product_id'), 'remision_product_id', '0', 0, 0, 1, 2, '', 1);
+					print '</div>';
+				}
 				if (!getDolGlobalString('FICHINTER_EMPTY_LINE_DESC')) {
 					require_once DOL_DOCUMENT_ROOT.'/core/class/doleditor.class.php';
 					$doleditor = new DolEditor('np_desc', GETPOST('np_desc', 'restricthtml'), '', 100, 'dolibarr_details', '', false, true, getDolGlobalString('FCKEDITOR_ENABLE_DETAILS'), ROWS_2, '90%');
@@ -1986,7 +2020,8 @@ if ($action == 'create') {
 				}
 				print '</td>';
 
-				print '<td class="center" valign="middle" colspan="3"><input type="submit" class="button button-add" value="'.$langs->trans('Add').'" name="addline"></td>';
+				$addLineLabel = isModEnabled('fractalyxserviceorder') ? 'Añadir renglón' : $langs->trans('Add');
+				print '<td class="center" valign="middle" colspan="3"><input type="submit" class="button button-add" value="'.$addLineLabel.'" name="addline"></td>';
 				print '</tr>';
 
 				if (!$num) {
@@ -2196,6 +2231,15 @@ if ($action == 'create') {
 		$urlsource = $_SERVER["PHP_SELF"]."?id=".$object->id;
 		$genallowed = $permissiontoread;
 		$delallowed = $permissiontoadd;
+		if ($permissiontoadd && isModEnabled('fractalyxserviceorder')) {
+			print '<a class="butAction" href="#renglones-remision">Ver renglones de la remisión</a> ';
+			print '<form method="POST" class="tabsAction" action="'.dol_escape_htmltag($urlsource).'">';
+			print '<input type="hidden" name="token" value="'.newToken().'">';
+			print '<input type="hidden" name="action" value="builddoc">';
+			print '<button type="submit" class="button" name="model" value="fractalyxremision">Generar remisión</button> ';
+			print '<button type="submit" class="button" name="model" value="fractalyxserviceorder">Generar orden de servicio</button>';
+			print '</form>';
+		}
 		print $formfile->showdocuments('ficheinter', $filename, $filedir, $urlsource, $genallowed, $delallowed, $object->model_pdf, 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object);
 
 		// Show links to link elements

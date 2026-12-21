@@ -2702,13 +2702,13 @@ if ($action == 'create') {
 		print '<tr class="field_cond_reglement_id"><td class="nowrap">' . $langs->trans('PaymentConditionsShort') . '</td><td>';
 		print img_picto('', 'payment', 'class="pictofixedwidth"');
 		// at last resort we take the payment term id which may be filled by default values set (if not getpostisset)
-		print $form->getSelectConditionsPaiements((int) $cond_reglement_id, 'cond_reglement_id', 1, 1, 0, '', $deposit_percent);
+		print $form->getSelectConditionsPaiements((int) $cond_reglement_id, 'cond_reglement_id', 1, 'NotSpecified', 0, '', $deposit_percent);
 		print '</td></tr>';
 
 		// Mode of payment
 		print '<tr class="field_mode_reglement_id"><td class="titlefieldcreate">' . $langs->trans('PaymentMode') . '</td><td class="valuefieldcreate">';
 		print img_picto('', 'bank', 'class="pictofixedwidth"');
-		print $form->select_types_paiements((string) $mode_reglement_id, 'mode_reglement_id', 'CRDT', 0, 1, 0, 0, 1, 'maxwidth200 widthcentpercentminusx', 1);
+		print $form->select_types_paiements((string) $mode_reglement_id, 'mode_reglement_id', 'CRDT', 0, 'NotSpecified', 0, 0, 1, 'maxwidth200 widthcentpercentminusx', 1);
 		print '</td></tr>';
 
 		// Bank Account
@@ -2721,7 +2721,7 @@ if ($action == 'create') {
 		// Source / Channel - What trigger creation
 		print '<tr class="field_demand_reason_id"><td class="titlefieldcreate">' . $langs->trans('Source') . '</td><td class="valuefieldcreate">';
 		print img_picto('', 'question', 'class="pictofixedwidth"');
-		$form->selectInputReason((GETPOSTISSET('demand_reason_id') ? GETPOSTINT('demand_reason_id') : ''), 'demand_reason_id', "SRC_PROP", 1, 'maxwidth200 widthcentpercentminusx');
+		$form->selectInputReason((GETPOSTISSET('demand_reason_id') ? GETPOSTINT('demand_reason_id') : ''), 'demand_reason_id', "SRC_PROP", 'NotSpecified', 'maxwidth200 widthcentpercentminusx');
 		print '</td></tr>';
 
 		// Shipping Method
@@ -2731,7 +2731,7 @@ if ($action == 'create') {
 			}
 			print '<tr class="field_shipping_method_id"><td class="titlefieldcreate">' . $langs->trans('SendingMethod') . '</td><td class="valuefieldcreate">';
 			print img_picto('', 'dolly', 'class="pictofixedwidth"');
-			$form->selectShippingMethod((string) $shipping_method_id, 'shipping_method_id', '', 1, '', 0, 'maxwidth200 widthcentpercentminusx');
+			$form->selectShippingMethod((string) $shipping_method_id, 'shipping_method_id', '', 'NotSpecified', '', 0, 'maxwidth200 widthcentpercentminusx');
 			print '</td></tr>';
 		}
 
@@ -2752,7 +2752,7 @@ if ($action == 'create') {
 		}
 		print '</td><td class="valuefieldcreate">';
 		print img_picto('', 'clock', 'class="pictofixedwidth"');
-		print $form->selectAvailabilityDelay((GETPOSTISSET('availability_id') ? GETPOSTINT('availability_id') : ''), 'availability_id', '', 1, 'maxwidth200 widthcentpercentminusx', 1);
+		print $form->selectAvailabilityDelay((GETPOSTISSET('availability_id') ? GETPOSTINT('availability_id') : ''), 'availability_id', '', 'NotSpecified', 'maxwidth200 widthcentpercentminusx', 1);
 		print '</td></tr>';
 
 		// Delivery date (or manufacturing)
@@ -2800,7 +2800,15 @@ if ($action == 'create') {
 		// Template to use by default
 		include_once DOL_DOCUMENT_ROOT . '/core/modules/propale/modules_propale.php';
 		$list = ModelePDFPropales::liste_modeles($db);
-		if (is_array($list) && count($list) > 0) {
+		if (is_array($list)) {
+			unset($list[0]); // A missing document template directory is not a selectable model.
+		}
+		if (is_array($list) && count($list) === 1) {
+			print '<input type="hidden" name="model" value="' . dol_escape_htmltag((string) array_key_first($list)) . '">';
+		} elseif (is_array($list) && count($list) > 1) {
+			if (isset($list['cyan'])) {
+				$list['cyan'] = $langs->trans('StandardProposalTemplate');
+			}
 			print '<tr class="field_model">';
 			print '<td class="titlefieldcreate">' . $langs->trans("DefaultModel") . '</td>';
 			print '<td class="valuefieldcreate">';
@@ -3318,6 +3326,24 @@ if ($action == 'create') {
 
 	dol_banner_tab($object, 'ref', $linkback, 1, 'ref', 'ref', $morehtmlref);
 
+	$isDraft = $object->status == Propal::STATUS_DRAFT;
+	$draftCanValidate = $isDraft && !empty($object->lines)
+		&& ($object->total_ttc >= 0 || getDolGlobalString('PROPAL_ENABLE_NEGATIVE'));
+	$validateLabel = $langs->trans(getDolGlobalString('PROPAL_SKIP_ACCEPT_REFUSE') ? 'ValidateAndSign' : 'ValidateProp');
+	$validateUrl = dolBuildUrl($_SERVER['PHP_SELF'], ['id' => $object->id, 'action' => 'validate', 'token' => newToken()]);
+	if ($isDraft && !in_array($action, array('editline', 'presend', 'selectlines', 'validate'), true)) {
+		if (empty($object->lines) && $usercancreate) {
+			print '<div class="marginbottomonly margintoponly">';
+			print '<span class="opacitymedium">' . $langs->trans('ProposalDraftAddLineBeforeValidation') . '</span> ';
+			print '<a class="butAction" href="#addproduct">' . $langs->trans('AddNewLine') . '</a>';
+			print '</div>';
+		} elseif ($draftCanValidate && $usercanvalidate) {
+			print '<div class="marginbottomonly margintoponly">';
+			print '<a class="butAction" href="' . dol_escape_htmltag($validateUrl) . '">' . $validateLabel . '</a>';
+			print '</div>';
+		}
+	}
+
 	// Call Hook tabContentViewProposal
 	$parameters = array();
 	// Note that $action and $object may be modified by hook
@@ -3447,7 +3473,7 @@ if ($action == 'create') {
 		print '</tr></table>';
 		print '</td><td class="valuefieldcreate">';
 		if ($action == 'editmode' && $usercancreate && $caneditfield) {
-			$form->form_modes_reglement($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->mode_reglement_id, 'mode_reglement_id', 'CRDT', 1, 1);
+			$form->form_modes_reglement($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->mode_reglement_id, 'mode_reglement_id', 'CRDT', 1, 'NotSpecified');
 		} else {
 			$form->form_modes_reglement($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->mode_reglement_id, 'none');
 		}
@@ -3486,7 +3512,7 @@ if ($action == 'create') {
 		print '</tr></table>';
 		print '</td><td class="valuefield">';
 		if ($action == 'editavailability' && $usercancreate && $caneditfield) {
-			$form->form_availability($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->availability_id, 'availability_id', $langs->trans("Delay"));
+			$form->form_availability($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->availability_id, 'availability_id', 'NotSpecified');
 		} else {
 			$form->form_availability($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->availability_id, 'none', 1);
 		}
@@ -3514,7 +3540,7 @@ if ($action == 'create') {
 			print '</tr></table>';
 			print '</td><td class="valuefield">';
 			if ($action == 'editshippingmethod' && $usercancreate && $caneditfield) {
-				$form->formSelectShippingMethod($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->shipping_method_id, 'shipping_method_id', 1);
+				$form->formSelectShippingMethod($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->shipping_method_id, 'shipping_method_id', 'NotSpecified');
 			} else {
 				$form->formSelectShippingMethod($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->shipping_method_id, 'none');
 			}
@@ -3551,7 +3577,7 @@ if ($action == 'create') {
 		print '</tr></table>';
 		print '</td><td class="valuefield">';
 		if ($action == 'editdemandreason' && $usercancreate) {
-			$form->formInputReason($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->demand_reason_id, 'demand_reason_id', 1);
+			$form->formInputReason($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->demand_reason_id, 'demand_reason_id', 'NotSpecified');
 		} else {
 			$form->formInputReason($_SERVER['PHP_SELF'] . '?id=' . $object->id, (string) $object->demand_reason_id, 'none');
 		}
@@ -3859,11 +3885,9 @@ if ($action == 'create') {
 				}
 
 				// Validate
-				if (($object->status == Propal::STATUS_DRAFT && $object->total_ttc >= 0 && count($object->lines) > 0)
-					|| ($object->status == Propal::STATUS_DRAFT && getDolGlobalString('PROPAL_ENABLE_NEGATIVE') && count($object->lines) > 0)
-				) {
+				if ($draftCanValidate) {
 					if ($usercanvalidate) {
-						print '<a class="butAction" href="' . $_SERVER["PHP_SELF"] . '?id=' . $object->id . '&action=validate&token=' . newToken() . '">' . (!getDolGlobalString('PROPAL_SKIP_ACCEPT_REFUSE') ? $langs->trans('Validate') : $langs->trans('ValidateAndSign')) . '</a>';
+						print '<a class="butAction" href="' . dol_escape_htmltag($validateUrl) . '">' . $validateLabel . '</a>';
 					} else {
 						print '<a class="butActionRefused classfortooltip" href="#">' . $langs->trans('Validate') . '</a>';
 					}

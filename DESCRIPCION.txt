@@ -1,0 +1,79 @@
+==================================================
+DOLIBARR ERP & CRM
+==================================================
+
+NOMBRE ORIGINAL:
+Dolibarr ERP & CRM
+
+SECTOR:
+ERP, inventarios, compras y ventas.
+
+DESCRIPCIÓN GENERAL:
+Centraliza el ciclo comercial, las compras y el inventario en módulos que se activan según el negocio.
+
+TIPOS DE NEGOCIOS QUE PUEDEN UTILIZARLO:
+- Distribuidora
+- Comercializadora
+- Pyme de servicios con inventario
+
+EJEMPLO DE USO REAL:
+Una distribuidora prepara una cotización, genera un pedido y una factura, y registra las existencias y compras de reposición.
+
+FUNCIONALIDADES PRINCIPALES:
+- Cotizaciones, pedidos y facturas
+- Proveedores y compras
+- Inventario y módulos de fabricación
+
+TECNOLOGÍAS:
+- Backend: PHP.
+- Frontend: HTML, CSS y JavaScript.
+- Framework: Arquitectura modular propia.
+- Base de datos: MariaDB, MySQL o PostgreSQL según la documentación.
+- Otros componentes: Instalador web en htdocs y módulos activables.
+
+LICENCIA:
+- Nombre: GPL-3.0-or-later.
+- Uso comercial permitido: Sí, se puede cobrar por instalación, adaptación y soporte.
+- Modificaciones permitidas: Sí.
+- Distribución de modificaciones: Al entregar una copia modificada, aplicar la GPL correspondiente y proporcionar el código fuente conforme a sus condiciones.
+- Obligaciones importantes: Conservar avisos y licencia, documentar los cambios según la versión aplicable y revisar licencias de módulos y marcas por separado.
+
+INSTALACIÓN:
+- Requisitos principales: PHP; MariaDB, MySQL o PostgreSQL según la documentación; Instalador web en htdocs y módulos activables.
+- Compatible con hosting PHP compartido: Posible con versión PHP y extensiones compatibles, base SQL y almacenamiento protegido.
+- Requiere VPS: No obligatorio para una instalación estándar.
+- Docker disponible: Imagen oficial indicada en README; despliegue NO VERIFICADO.
+- Dificultad estimada: Media. Evaluación por requisitos del repositorio.
+
+POSIBILIDADES COMERCIALES PARA FRACTALYX:
+- Servicios: instalación, configuración, capacitación, hospedaje y soporte.
+- Posibles clientes: Distribuidora, Comercializadora, Pyme de servicios con inventario.
+- Personalizaciones: Importación de catálogos, roles, flujos de venta y plantillas.
+- Esquema: cargo inicial por configuración y capacitación. Mensualidad por alojamiento, respaldos, actualizaciones y soporte según alcance.
+- Riesgos: Validar alcance fiscal, calidad de datos y licencias de módulos añadidos.
+
+ESTADO DEL PROYECTO:
+- Funcionalidades verificadas en el código: Cotizaciones, pedidos y facturas; Proveedores y compras; Inventario y módulos de fabricación. Verificación estática.
+- Funcionalidades solamente documentadas o pendientes de corroboración: Instalaciones empaquetadas e imagen Docker documentadas; ejecución NO VERIFICADA.
+- Pruebas existentes: PHPUnit y pruebas HTTP Hurl en test/. Resultados NO VERIFICADOS.
+- Aspectos pendientes: Validar alcance fiscal, calidad de datos y licencias de módulos añadidos.
+- Estado de preparación para demostración: NO VERIFICADO en ejecución. Priorizar una plantilla de ventas e inventario para distribuidoras.
+
+RECOMENDACIÓN:
+Priorizar una plantilla de ventas e inventario para distribuidoras. Potencial muy alto para Fractalyx.
+
+ARCHIVOS CONSULTADOS:
+- README.md
+- COPYING
+- COPYRIGHT
+- htdocs/install/check.php
+- htdocs/core/modules/modPropale.class.php
+- htdocs/core/modules/modCommande.class.php
+- htdocs/core/modules/modFacture.class.php
+- htdocs/core/modules/modFournisseur.class.php
+- htdocs/core/modules/modStock.class.php
+- htdocs/core/modules/modMrp.class.php
+- test/hurl/README.md
+- test/phpunit/WebservicesOrdersTest.php
+
+==================================================

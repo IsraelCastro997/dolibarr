@@ -2718,6 +2718,7 @@ function dol_print_error($db = null, $error = '', $errors = null)
 
 	$out = '';
 	$syslog = '';
+	$applicationName = 'Fractalyx';
 
 	// If error occurs before the $lang object was loaded
 	if (!$langs) {
@@ -2730,14 +2731,14 @@ function dol_print_error($db = null, $error = '', $errors = null)
 	$langs->loadLangs(array('main', 'errors'));
 
 	if ($_SERVER['DOCUMENT_ROOT']) {    // Mode web
-		$out .= $langs->trans("DolibarrHasDetectedError") . ".<br>\n";
+		$out .= $langs->trans("ApplicationHasDetectedError", $applicationName) . ".<br>\n";
 		if (getDolGlobalInt('MAIN_FEATURES_LEVEL') > 0) {
 			$out .= "You use an experimental or develop level of features, so please do NOT report any bugs or vulnerability, except if problem is confirmed after moving option MAIN_FEATURES_LEVEL back to 0.<br>\n";
 		}
-		$out .= $langs->trans("InformationToHelpDiagnose") . ":<br>\n";
+		$out .= $langs->trans("TechnicalErrorDiagnosticDetails") . ":<br>\n";
 
 		$out .= "<b>" . $langs->trans("Date") . ":</b> " . dol_print_date(dol_now(), 'dayhourlog') . "<br>\n";
-		$out .= "<b>" . $langs->trans("Dolibarr") . ":</b> " . DOL_VERSION . " - https://www.dolibarr.org<br>\n";
+		$out .= "<b>" . $applicationName . ":</b> " . DOL_VERSION . "<br>\n";
 		if (isset($conf->global->MAIN_FEATURES_LEVEL)) {
 			$out .= "<b>" . $langs->trans("LevelOfFeature") . ":</b> " . getDolGlobalInt('MAIN_FEATURES_LEVEL') . "<br>\n";
 		}
@@ -2843,8 +2844,8 @@ function dol_print_error($db = null, $error = '', $errors = null)
 		$langs->loadLangs(array("main", "errors")); // Reload main because language may have been set only on previous line so we have to reload files we need.
 		// This should not happen, except if there is a bug somewhere. Enabled and check log in such case.
 		print 'This website or feature is currently temporarily not available or failed after a technical error.<br><br>This may be due to a maintenance operation. Current status of operation (' . dol_print_date(dol_now(), 'dayhourrfc') . ') are on next line...<br><br>' . "\n";
-		print $langs->trans("DolibarrHasDetectedError") . '. ';
-		print $langs->trans("YouCanSetOptionDolibarrMainProdToZero");
+		print $langs->trans("ApplicationHasDetectedError", $applicationName) . '. ';
+		print $langs->trans("TechnicalErrorSeeLogs");
 		if (!defined("MAIN_CORE_ERROR")) {
 			define("MAIN_CORE_ERROR", 1);
 		}

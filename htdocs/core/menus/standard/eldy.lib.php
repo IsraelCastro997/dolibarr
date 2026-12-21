@@ -1338,7 +1338,8 @@ function get_left_menu_home($mainmenu, &$newmenu, $usemenuhider = 1, $leftmenu =
 			$newmenu->add(dolBuildUrl("/admin/ihm.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("GUISetup"), 1);
 			$newmenu->add(dolBuildUrl("/admin/menus.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Menus"), 1);
 
-			$newmenu->add(dolBuildUrl("/admin/translation.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Translation"), 1);
+			// Fractalyx demo: hide the translation menu entry while keeping direct page access.
+			// $newmenu->add(dolBuildUrl("/admin/translation.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Translation"), 1);
 			$newmenu->add(dolBuildUrl("/admin/defaultvalues.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("DefaultValues"), 1);
 			$newmenu->add(dolBuildUrl("/admin/boxes.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("Boxes"), 1);
 			$newmenu->add(dolBuildUrl("/admin/delais.php", ['mainmenu' => 'home', 'leftmenu' => 'setup']), $langs->trans("MenuWarnings"), 1);

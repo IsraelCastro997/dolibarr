@@ -5696,7 +5696,8 @@ class Form
 		if ($user->admin) {
 			$out .= info_admin($langs->trans("YouCanChangeValuesForThisListFromDictionarySetup"), 1);
 		}
-		$out .= ajax_combobox($htmlname);
+		$placeholderId = is_string($addempty) && $addempty !== '' && !is_numeric($addempty) ? '' : '-1';
+		$out .= ajax_combobox($htmlname, array(), 0, 0, 'resolve', $placeholderId);
 
 		if ($noouput) {
 			return $out;
@@ -5768,7 +5769,7 @@ class Form
 	 * @param 	string 		$selected 	Id or code of type origin to select by default
 	 * @param 	string 		$htmlname 	Nom de la zone select
 	 * @param 	string 		$exclude 	To exclude a code value (Example: SRC_PROP)
-	 * @param 	int 		$addempty 	Add an empty entry
+	 * @param 	int|string	$addempty 	Add an empty entry or provide its translation key
 	 * @param 	string 		$morecss 	Add more css to the HTML select component
 	 * @param 	int 		$notooltip 	Do not show the tooltip for admin
 	 * @return  void
@@ -5781,7 +5782,7 @@ class Form
 
 		print '<select class="flat' . ($morecss ? ' ' . $morecss : '') . '" id="select_' . $htmlname . '" name="' . $htmlname . '">';
 		if ($addempty) {
-			print '<option value="0"' . (empty($selected) ? ' selected' : '') . '>&nbsp;</option>';
+			print '<option value="0"' . (empty($selected) ? ' selected' : '') . '>' . (is_string($addempty) && !is_numeric($addempty) ? $langs->trans($addempty) : '&nbsp;') . '</option>';
 		}
 		foreach ($this->cache_demand_reason as $id => $arraydemandreason) {
 			if ($arraydemandreason['code'] == $exclude) {
@@ -5910,7 +5911,7 @@ class Form
 	 * @param int 		$selected 			Id of payment term to preselect by default
 	 * @param string 	$htmlname 			Name of the select zone
 	 * @param int 		$filtertype 		If > 0, include payment terms with deposit percentage (for objects other than invoices and invoice templates)
-	 * @param int 		$addempty 			Add an empty entry
+	 * @param int|string	$addempty 			Add an empty entry or provide its translation key
 	 * @param int 		$noinfoadmin 		0=Add admin info, 1=Disable admin info
 	 * @param string 	$morecss 			Add more CSS on select tag
 	 * @param float	 	$deposit_percent 	If < 0 : deposit_percent input makes no sense (for example, in list filters)
@@ -5935,7 +5936,7 @@ class Form
 
 		$out .= '<select id="' . $htmlname . '" class="flat selectpaymentterms' . ($morecss ? ' ' . $morecss : '') . '" name="' . $htmlname . '">';
 		if ($addempty) {
-			$out .= '<option value="0">&nbsp;</option>';
+			$out .= '<option value="0">' . (is_string($addempty) && !is_numeric($addempty) ? $langs->trans($addempty) : '&nbsp;') . '</option>';
 		}
 
 		$selectedDepositPercent = null;
@@ -6057,7 +6058,7 @@ class Form
 	 * @param 	string 		$htmlname 		Name of select field
 	 * @param 	string 		$filtertype 	To filter on field type in llx_c_paiement ('CRDT' or 'DBIT' or array('code'=>xx,'label'=>zz))
 	 * @param 	int 		$format 		0=id+label, 1=code+code, 2=code+label, 3=id+code
-	 * @param 	int 		$empty 			1=can be empty, 0 otherwise
+	 * @param 	int|string	$empty 			1=can be empty, 0 otherwise, or a translation key
 	 * @param 	int 		$noadmininfo 	0=Add admin info, 1=Disable admin info
 	 * @param 	int 		$maxlength 		Max length of label
 	 * @param 	int 		$active 		Active or not, -1 = all
@@ -6093,7 +6094,7 @@ class Form
 
 		$out .= '<select id="select' . $htmlname . '" class="flat selectpaymenttypes' . ($morecss ? ' ' . $morecss : '') . '" name="' . $htmlname . '">';
 		if ($empty) {
-			$out .= '<option value="">&nbsp;</option>';
+			$out .= '<option value="">' . (is_string($empty) && !is_numeric($empty) ? $langs->trans($empty) : '&nbsp;') . '</option>';
 		}
 		foreach ($this->cache_types_paiements as $id => $arraytypes) {
 			// If not good status
@@ -6324,7 +6325,7 @@ class Form
 	 * @param string 	$selected 		Id shipping mode preselected
 	 * @param string 	$htmlname 		Name of select zone
 	 * @param string 	$filtre 		To filter list. This parameter must not come from input of users. Use USF syntax.
-	 * @param int 		$useempty 		1=Add an empty value in list, 2=Add an empty value in list only if there is more than 2 entries.
+	 * @param int|string	$useempty 		1=add an empty entry, 2=add it when multiple entries exist, or a translation key
 	 * @param string 	$moreattrib 	To add more attribute on select
 	 * @param int 		$noinfoadmin 	0=Add admin info, 1=Disable admin info
 	 * @param string 	$morecss 		More CSS
@@ -6352,8 +6353,9 @@ class Form
 			$i = 0;
 			if ($num) {
 				print '<select id="select' . $htmlname . '" class="flat selectshippingmethod' . ($morecss ? ' ' . $morecss : '') . '" name="' . $htmlname . '"' . ($moreattrib ? ' ' . $moreattrib : '') . '>';
-				if ($useempty == 1 || ($useempty == 2 && $num > 1)) {
-					print '<option value="-1">&nbsp;</option>';
+				$hasNamedEmpty = is_string($useempty) && $useempty !== '' && !is_numeric($useempty);
+				if ($useempty == 1 || ($useempty == 2 && $num > 1) || $hasNamedEmpty) {
+					print '<option value="-1">' . ($hasNamedEmpty ? $langs->trans($useempty) : '&nbsp;') . '</option>';
 				}
 				while ($i < $num) {
 					$obj = $this->db->fetch_object($result);
@@ -6371,7 +6373,7 @@ class Form
 					print info_admin($langs->trans("YouCanChangeValuesForThisListFromDictionarySetup"), 1);
 				}
 
-				print ajax_combobox('select' . $htmlname);
+				print ajax_combobox('select' . $htmlname, array(), 0, 0, 'resolve', $hasNamedEmpty ? '' : '-1');
 			} else {
 				print $langs->trans("NoShippingMethodDefined");
 			}
@@ -6386,7 +6388,7 @@ class Form
 	 * @param string $page Page
 	 * @param string $selected Id of shipping mode
 	 * @param string $htmlname Name of select html field
-	 * @param int $addempty 1=Add an empty value in list, 2=Add an empty value in list only if there is more than 2 entries.
+	 * @param int|string $addempty 1=add an empty entry, 2=add it when multiple entries exist, or a translation key
 	 * @return    void
 	 */
 	public function formSelectShippingMethod($page, $selected = '', $htmlname = 'shipping_method_id', $addempty = 0)
@@ -7837,7 +7839,7 @@ class Form
 	 * @param 	string 	$page 		Page
 	 * @param 	string 	$selected 	Preselected Id for condition
 	 * @param 	string 	$htmlname 	Name of select html field
-	 * @param 	int 	$addempty 	Add empty entry
+	 * @param 	int|string $addempty 	Add an empty entry or provide its translation key
 	 * @param	string	$morecss	More CSS
 	 * @return  void
 	 */
@@ -7963,7 +7965,7 @@ class Form
 	 * @param 	string 		$htmlname 	Name of select html field
 	 * @param 	string 		$filtertype To filter on field type in llx_c_paiement ('CRDT' or 'DBIT' or array('code'=>xx,'label'=>zz))
 	 * @param 	int<-1,1> 	$active 	Active or not, -1 = all
-	 * @param 	int<0,1> 	$addempty 	1=Add empty entry
+	 * @param 	int<0,1>|string $addempty 	1=add an empty entry, or provide its translation key
 	 * @param 	string 		$type 		Type ('direct-debit' or 'bank-transfer')
 	 * @param 	int<0,1> 	$nooutput 	1=Return string, no output
 	 * @param	int			$short		1=Use short version

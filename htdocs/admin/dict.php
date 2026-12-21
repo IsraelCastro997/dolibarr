@@ -1556,6 +1556,7 @@ if ($id > 0) {
 		DICT_CIVILITY => 'c.code',
 		DICT_ACTIONCOMM => 'a.code',
 		DICT_CHARGESOCIALES => 'a.code',
+		DICT_PAIEMENT => 'c.code',
 		DICT_TYPENT => 't.code',
 		DICT_CURRENCIES => 'c.code_iso',
 		DICT_ECOTAXE => 'e.code',

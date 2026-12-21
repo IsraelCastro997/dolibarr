@@ -96,6 +96,7 @@ $hookmanager->initHooks(array('propaldocument', 'globalcard'));
 restrictedArea($user, 'propal', $object->id);
 
 $usercancreate = $user->hasRight("propal", "creer");
+$useLivePdf = $object->model_pdf === 'fractalyx' || getDolGlobalString('PROPALE_ADDON_PDF') === 'fractalyx';
 
 
 /*
@@ -103,6 +104,20 @@ $usercancreate = $user->hasRight("propal", "creer");
  */
 
 if ($object->id > 0) {
+	if ($useLivePdf && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, array('previewcurrentpdf', 'downloadcurrentpdf'), true)) {
+		require_once DOL_DOCUMENT_ROOT.'/core/modules/propale/doc/pdf_fractalyx.modules.php';
+		$hookmanager->initHooks(array('pdfgeneration'));
+		$model = new pdf_fractalyx($db);
+		$pdf = $model->renderPdf(
+			$object,
+			$langs,
+			getDolGlobalInt('MAIN_GENERATE_DOCUMENTS_HIDE_DETAILS'),
+			getDolGlobalInt('MAIN_GENERATE_DOCUMENTS_HIDE_DESC'),
+			getDolGlobalInt('MAIN_GENERATE_DOCUMENTS_HIDE_REF')
+		);
+		$pdf->Output(dol_sanitizeFileName($object->ref).'.pdf', $action === 'downloadcurrentpdf' ? 'D' : 'I');
+		exit;
+	}
 	$object->fetch_thirdparty();
 	$upload_dir = $conf->propal->multidir_output[$object->entity ?? $conf->entity].'/'.dol_sanitizeFileName($object->ref);
 	include DOL_DOCUMENT_ROOT.'/core/actions_linkedfiles.inc.php';
@@ -123,6 +138,15 @@ if ($object->id > 0) {
 
 	$head = propal_prepare_head($object);
 	print dol_get_fiche_head($head, 'document', $langs->trans('Proposal'), -1, $object->picto, 0, '', '', 0, '', 1);
+
+	if ($useLivePdf) {
+		$pdfUrl = dolBuildUrl(DOL_URL_ROOT.'/comm/propal/document.php', array('id' => $object->id));
+		print '<form class="tabsAction" method="POST" target="_blank" action="'.dol_escape_htmltag($pdfUrl).'">';
+		print '<input type="hidden" name="token" value="'.newToken().'">';
+		print '<button type="submit" class="button" name="action" value="previewcurrentpdf">'.$langs->trans('Preview').' PDF</button> ';
+		print '<button type="submit" class="button" name="action" value="downloadcurrentpdf">'.$langs->trans('Download').' PDF</button>';
+		print '</form>';
+	}
 
 	// Build file list
 	$filearray = dol_dir_list($upload_dir, "files", 0, '', '(\.meta|_preview.*\.png)$', $sortfield, (strtolower($sortorder) == 'desc' ? SORT_DESC : SORT_ASC), 1);
