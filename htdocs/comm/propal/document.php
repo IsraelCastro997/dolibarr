@@ -96,7 +96,7 @@ $hookmanager->initHooks(array('propaldocument', 'globalcard'));
 restrictedArea($user, 'propal', $object->id);
 
 $usercancreate = $user->hasRight("propal", "creer");
-$useLivePdf = $object->model_pdf === 'fractalyx' || getDolGlobalString('PROPALE_ADDON_PDF') === 'fractalyx';
+$useLivePdf = $object->resolveDocumentModel() === 'fractalyx';
 
 
 /*

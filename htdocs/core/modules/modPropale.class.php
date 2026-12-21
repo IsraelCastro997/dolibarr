@@ -81,7 +81,7 @@ class modPropale extends DolibarrModules
 			[
 				"PROPALE_ADDON_PDF",
 				"chaine",
-				"cyan",
+				"fractalyx",
 				'Name of the proposal generation manager in PDF format',
 				0,
 			],

@@ -130,6 +130,10 @@ abstract class ModelePDFPropales extends CommonDocGenerator
 
 		include_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 		$list = getListOfModels($db, $type, $maxfilenamelength);
+		if (is_array($list)) {
+			unset($list['cyan']);
+			$list = array('fractalyx' => 'Fractalyx') + $list;
+		}
 
 		return $list;
 	}

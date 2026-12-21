@@ -2806,14 +2806,11 @@ if ($action == 'create') {
 		if (is_array($list) && count($list) === 1) {
 			print '<input type="hidden" name="model" value="' . dol_escape_htmltag((string) array_key_first($list)) . '">';
 		} elseif (is_array($list) && count($list) > 1) {
-			if (isset($list['cyan'])) {
-				$list['cyan'] = $langs->trans('StandardProposalTemplate');
-			}
 			print '<tr class="field_model">';
 			print '<td class="titlefieldcreate">' . $langs->trans("DefaultModel") . '</td>';
 			print '<td class="valuefieldcreate">';
 			print img_picto('', 'pdf', 'class="pictofixedwidth"');
-			$preselected = getDolGlobalString('PROPALE_ADDON_PDF_ODT_DEFAULT', getDolGlobalString("PROPALE_ADDON_PDF"));
+			$preselected = $object->resolveDocumentModel(getDolGlobalString('PROPALE_ADDON_PDF_ODT_DEFAULT'));
 			print $form->selectarray('model', $list, $preselected, 0, 0, 0, '', 0, 0, 0, '', 'maxwidth200 widthcentpercentminusx', 1);
 			print "</td></tr>";
 		}
@@ -4076,7 +4073,7 @@ if ($action == 'create') {
 			$tooltipAfterComboOfModels = $langs->trans("AccordingToYourSetupTheFileWillBeConcatenated", getDolGlobalString('MAIN_INFO_PROPAL_TERMSOFSALE'));
 		}
 
-		print $formfile->showdocuments('propal', $objref, $filedir, $urlsource, $genallowed, $delallowed, $object->model_pdf, 1, 0, 0, 28, 0, '', '0', '', $soc->default_lang, '', $object, 0, 'remove_file', $tooltipAfterComboOfModels);
+		print $formfile->showdocuments('propal', $objref, $filedir, $urlsource, $genallowed, $delallowed, $object->resolveDocumentModel(), 1, 0, 0, 28, 0, '', '0', '', $soc->default_lang, '', $object, 0, 'remove_file', $tooltipAfterComboOfModels);
 
 		// Show links to link elements
 		$tmparray = $form->showLinkToObjectBlock($object, array(), array('propal'), 1);

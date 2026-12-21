@@ -4161,17 +4161,23 @@ class Propal extends CommonObject
 	{
 		$outputlangs->loadLangs(array("propal", "products"));
 
-		if (!dol_strlen($modele)) {
-			$modele = getDolGlobalString('PROPALE_ADDON_PDF', 'cyan');
-
-			if ($this->model_pdf) {
-				$modele = $this->model_pdf;
-			}
-		}
+		$modele = $this->resolveDocumentModel($modele);
 
 		$modelpath = "core/modules/propale/doc/";
 
 		return $this->commonGenerateDocument($modelpath, $modele, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
+	}
+
+	/**
+	 * Use the Fractalyx PDF for standard quotations, including legacy Cyan records.
+	 *
+	 * @param string $model Requested document model
+	 * @return string Effective document model
+	 */
+	public function resolveDocumentModel($model = '')
+	{
+		$model = $model ?: ($this->model_pdf ?: getDolGlobalString('PROPALE_ADDON_PDF', 'fractalyx'));
+		return $model === '' || $model === 'cyan' ? 'fractalyx' : $model;
 	}
 
 	/**
