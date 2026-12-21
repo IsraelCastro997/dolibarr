@@ -68,6 +68,31 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 			return -1;
 		}
 
+		$pdf = $this->renderPdf($object, $outputlangs);
+		$pdf->Output($file, 'F');
+		dolChmod($file);
+		if ($hookmanager->executeHooks('afterPDFCreation', $parameters, $this, $action) < 0) {
+			$this->error = $hookmanager->error;
+			$this->errors = $hookmanager->errors;
+			return -1;
+		}
+		$this->result = array('fullpath' => $file);
+
+		return 1;
+	}
+
+	/**
+	 * Render an intervention document without saving an attachment.
+	 *
+	 * @param Fichinter $object Intervention
+	 * @param Translate $outputlangs Document language
+	 * @return TCPDF
+	 */
+	public function renderPdf($object, $outputlangs)
+	{
+		global $conf;
+
+		$outputlangs->loadLangs(array('main', 'companies', 'interventions'));
 		$object->fetch_thirdparty();
 		$contact = '';
 		$contactIds = $object->getIdContact('external', 'CUSTOMER');
@@ -86,16 +111,7 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 
 		$logoDir = $conf->mycompany->multidir_output[$object->entity] ?? $conf->mycompany->dir_output;
 		$this->renderDocument($pdf, $object, $outputlangs, $contact, $logoDir);
-		$pdf->Output($file, 'F');
-		dolChmod($file);
-		if ($hookmanager->executeHooks('afterPDFCreation', $parameters, $this, $action) < 0) {
-			$this->error = $hookmanager->error;
-			$this->errors = $hookmanager->errors;
-			return -1;
-		}
-		$this->result = array('fullpath' => $file);
-
-		return 1;
+		return $pdf;
 	}
 
 	/**

@@ -1046,19 +1046,23 @@ class Fichinter extends CommonObject
 
 		$outputlangs->load("interventions");
 
-		if (!dol_strlen($modele)) {
-			$modele = 'soleil';
-
-			if (!empty($this->model_pdf)) {
-				$modele = $this->model_pdf;
-			} elseif (getDolGlobalString('FICHEINTER_ADDON_PDF')) {
-				$modele = getDolGlobalString('FICHEINTER_ADDON_PDF');
-			}
-		}
+		$modele = $this->resolveDocumentModel($modele);
 
 		$modelpath = "core/modules/fichinter/doc/";
 
 		return $this->commonGenerateDocument($modelpath, $modele, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
+	}
+
+	/**
+	 * Resolve the default remittance model for standard and legacy records.
+	 *
+	 * @param string $model Requested document model
+	 * @return string Effective document model
+	 */
+	public function resolveDocumentModel($model = '')
+	{
+		$model = $model ?: ($this->model_pdf ?: getDolGlobalString('FICHEINTER_ADDON_PDF', 'fractalyxremision'));
+		return $model === '' || $model === 'soleil' ? 'fractalyxremision' : $model;
 	}
 
 	/**

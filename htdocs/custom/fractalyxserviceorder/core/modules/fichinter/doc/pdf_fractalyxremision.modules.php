@@ -57,7 +57,9 @@ class pdf_fractalyxremision extends pdf_fractalyxserviceorder
 			if ($page) {
 				$pdf->AddPage();
 			}
-			pdf_writeLogoOrCompanyName($pdf, $outputlangs, $company, $logoDir, 14, 12, 31, 9, 'L');
+			if (!empty($company->logo) && is_readable($logoDir.'/logos/'.$company->logo)) {
+				$pdf->Image($logoDir.'/logos/'.$company->logo, 14, 12, 29, 29, '', '', '', false, 300, '', false, false, 0, 'LM');
+			}
 			$pdf->SetDrawColor(190, 143, 149);
 			$pdf->SetLineWidth(0.22);
 			$pdf->SetTextColor(138, 49, 58);

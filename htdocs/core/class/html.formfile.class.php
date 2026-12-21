@@ -447,9 +447,10 @@ class FormFile
 	 *      @param		int<0,1>			$hideifempty		Hide section of generated files if there is no file
 	 *      @param      string              $removeaction       (optional) The action to remove a file
 	 *      @param		string				$tooltipontemplatecombo		Text to show on a tooltip after the combo list of templates
+	 *      @param		array<string,array{name:string,preview:string,download:string}> $liveDocumentUrls Live links keyed by stored filename
 	 * 		@return		string|int<-1,-1>           					Output string with HTML array of documents (might be empty string)
 	 */
-	public function showdocuments($modulepart, $modulesubdir, $filedir, $urlsource, $genallowed, $delallowed = 0, $modelselected = '', $allowgenifempty = 1, $forcenomultilang = 0, $iconPDF = 0, $notused = 0, $noform = 0, $param = '', $title = '', $buttonlabel = '', $codelang = '', $morepicto = '', $object = null, $hideifempty = 0, $removeaction = 'remove_file', $tooltipontemplatecombo = '')
+	public function showdocuments($modulepart, $modulesubdir, $filedir, $urlsource, $genallowed, $delallowed = 0, $modelselected = '', $allowgenifempty = 1, $forcenomultilang = 0, $iconPDF = 0, $notused = 0, $noform = 0, $param = '', $title = '', $buttonlabel = '', $codelang = '', $morepicto = '', $object = null, $hideifempty = 0, $removeaction = 'remove_file', $tooltipontemplatecombo = '', $liveDocumentUrls = array())
 	{
 		global $dolibarr_main_url_root;
 
@@ -1000,7 +1001,12 @@ class FormFile
 					$documenturl = getDolGlobalString('DOL_URL_ROOT_DOCUMENT_PHP', DOL_URL_ROOT.'/document.php'); // DOL_URL_ROOT_DOCUMENT_PHP can be used to set another wrapper
 
 					// Show file name with link to download
+					$liveDocument = $liveDocumentUrls[$file['name']] ?? null;
 					$imgpreview = $this->showPreview($file, $modulepart, $relativepath, 0, $param.'&preview=1');
+					if ($liveDocument) {
+						$previewLabel = dol_escape_htmltag($langs->transnoentities('Preview'));
+						$imgpreview = '<a class="pictopreview" href="'.dol_escape_htmltag($liveDocument['preview']).'" target="_blank" rel="noopener" aria-label="'.$previewLabel.'" title="'.$previewLabel.'">'.img_picto('', 'search-plus', 'class="pictofixedwidth"').'</a>';
+					}
 					$tmpout .= '<td class="minwidth200 tdoverflowmax300">';
 					if ($imgpreview) {
 						$tmpout .= '<span class="spanoverflow widthcentpercentminusx valignmiddle">';
@@ -1011,7 +1017,9 @@ class FormFile
 						$tmpout .= $imgpreview;
 					}
 
-					if (is_object($ecmfile)) {
+					if ($liveDocument) {
+						$tmpout .= '<a class="documentdownload paddingright" href="'.dol_escape_htmltag($liveDocument['download']).'">'.img_mime($file['name'], '').dol_escape_htmltag($liveDocument['name']).'</a>';
+					} elseif (is_object($ecmfile)) {
 						$tmpout .= $ecmfile->getNomUrl(1, $modulepart, 0, 0, ' documentdownload');				// We show property in ECM
 						//$out .= $ecmfile->getNomUrl(1, $modulepart, 0, 0, ' documentdownload', $object);	// We show property on object
 					} else {

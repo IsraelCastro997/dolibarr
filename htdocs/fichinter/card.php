@@ -127,6 +127,16 @@ $permissiontodelete = (($object->status == Fichinter::STATUS_DRAFT && $user->has
 $permissiontoread = $user->hasRight('ficheinter', 'lire');
 $permissiontoadd = $user->hasRight('ficheinter', 'creer');
 $permissiontoeditextra = $permissiontoadd;
+$remisionModelFile = DOL_DOCUMENT_ROOT.'/custom/fractalyxserviceorder/core/modules/fichinter/doc/pdf_fractalyxremision.modules.php';
+$canRenderRemision = $permissiontoread && $object->id > 0 && is_readable($remisionModelFile);
+$liveRemision = GETPOST('remisionpdf', 'aZ09', 1);
+if ($canRenderRemision && in_array($liveRemision, array('preview', 'download'), true)) {
+	require_once $remisionModelFile;
+	$model = new pdf_fractalyxremision($db);
+	$pdf = $model->renderPdf($object, $langs);
+	$pdf->Output(dol_sanitizeFileName($object->ref).'-remision.pdf', $liveRemision === 'preview' ? 'I' : 'D');
+	exit;
+}
 if (GETPOST('attribute', 'aZ09') && isset($extrafields->attributes[$object->table_element]['perms'][GETPOST('attribute', 'aZ09')])) {
 	// For action 'update_extras', is there a specific permission set for the attribute to update
 	$permissiontoeditextra = dol_eval((string) $extrafields->attributes[$object->table_element]['perms'][GETPOST('attribute', 'aZ09')]);
@@ -2231,6 +2241,20 @@ if ($action == 'create') {
 		$urlsource = $_SERVER["PHP_SELF"]."?id=".$object->id;
 		$genallowed = $permissiontoread;
 		$delallowed = $permissiontoadd;
+		$liveDocumentUrls = array();
+		if ($canRenderRemision) {
+			$preview = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'preview'));
+			$download = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'download'));
+			$remisionLinks = array('name' => $filename.'-remision.pdf', 'preview' => $preview, 'download' => $download);
+			$liveDocumentUrls[$filename.'-remision.pdf'] = $remisionLinks;
+			if ($object->resolveDocumentModel() === 'fractalyxremision') {
+				$liveDocumentUrls[$filename.'.pdf'] = $remisionLinks;
+			}
+			print '<div class="tabsAction">';
+			print '<a class="butAction" href="'.dol_escape_htmltag($preview).'" target="_blank" rel="noopener">Previsualizar remisión</a> ';
+			print '<a class="butAction" href="'.dol_escape_htmltag($download).'">Descargar remisión</a>';
+			print '</div>';
+		}
 		if ($permissiontoadd && isModEnabled('fractalyxserviceorder')) {
 			print '<a class="butAction" href="#renglones-remision">Ver renglones de la remisión</a> ';
 			print '<form method="POST" class="tabsAction" action="'.dol_escape_htmltag($urlsource).'">';
@@ -2240,7 +2264,7 @@ if ($action == 'create') {
 			print '<button type="submit" class="button" name="model" value="fractalyxserviceorder">Generar orden de servicio</button>';
 			print '</form>';
 		}
-		print $formfile->showdocuments('ficheinter', $filename, $filedir, $urlsource, $genallowed, $delallowed, $object->model_pdf, 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object);
+		print $formfile->showdocuments('ficheinter', $filename, $filedir, $urlsource, $genallowed, $delallowed, $object->resolveDocumentModel(), 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object, 0, 'remove_file', '', $liveDocumentUrls);
 
 		// Show links to link elements
 		$tmparray = $form->showLinkToObjectBlock($object, array(), array('fichinter'), 1);

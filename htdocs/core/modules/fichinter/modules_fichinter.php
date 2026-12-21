@@ -53,6 +53,10 @@ abstract class ModelePDFFicheinter extends CommonDocGenerator
 
 		include_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 		$list = getListOfModels($db, $type, $maxfilenamelength);
+		if (is_array($list)) {
+			unset($list['soleil']);
+			$list = array('fractalyxremision' => 'Remisión') + $list;
+		}
 
 		return $list;
 	}
@@ -121,13 +125,7 @@ function fichinter_create($db, $object, $modele, $outputlangs, $hidedetails = 0,
 	$srctemplatepath = '';
 
 	// Set model to the name of the fichinter model to use
-	if (!dol_strlen($modele)) {
-		if (getDolGlobalString('FICHEINTER_ADDON_PDF')) {
-			$modele = getDolGlobalString('FICHEINTER_ADDON_PDF');
-		} else {
-			$modele = 'soleil';
-		}
-	}
+	$modele = $object->resolveDocumentModel($modele);
 
 	// If selected modele is a filename template (then $modele="modelname:filename")
 	$tmp = explode(':', $modele, 2);

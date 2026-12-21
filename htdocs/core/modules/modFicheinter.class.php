@@ -91,7 +91,7 @@ class modFicheinter extends DolibarrModules
 			[
 				"FICHEINTER_ADDON_PDF",
 				"chaine",
-				"soleil",
+				"fractalyxremision",
 				"",
 				0,
 			],
