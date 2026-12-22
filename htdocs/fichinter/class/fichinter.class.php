@@ -1061,8 +1061,7 @@ class Fichinter extends CommonObject
 	 */
 	public function resolveDocumentModel($model = '')
 	{
-		$model = $model ?: ($this->model_pdf ?: getDolGlobalString('FICHEINTER_ADDON_PDF', 'fractalyxremision'));
-		return $model === '' || $model === 'soleil' ? 'fractalyxremision' : $model;
+		return 'fractalyxremision';
 	}
 
 	/**

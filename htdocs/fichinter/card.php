@@ -128,8 +128,8 @@ $permissiontoread = $user->hasRight('ficheinter', 'lire');
 $permissiontoadd = $user->hasRight('ficheinter', 'creer');
 $permissiontoeditextra = $permissiontoadd;
 $remisionModelFile = DOL_DOCUMENT_ROOT.'/custom/fractalyxserviceorder/core/modules/fichinter/doc/pdf_fractalyxremision.modules.php';
-$canRenderRemision = $permissiontoread && $object->id > 0 && is_readable($remisionModelFile);
-$remisionWorkspace = $canRenderRemision && $object->resolveDocumentModel() === 'fractalyxremision';
+$remisionWorkspace = $permissiontoread && $object->id > 0;
+$canRenderRemision = $remisionWorkspace && is_readable($remisionModelFile);
 $remisionPreviewUrl = $canRenderRemision ? dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'preview')) : '';
 $remisionDownloadUrl = $canRenderRemision ? dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'remisionpdf' => 'download')) : '';
 $liveRemision = GETPOST('remisionpdf', 'aZ09', 1);
@@ -351,7 +351,7 @@ if (empty($reshook)) {
 		$object->description = GETPOST('description', 'restricthtml');
 		$object->ref = $ref;
 		$object->ref_client = $ref_client;
-		$object->model_pdf = GETPOST('model', 'alpha');
+		$object->model_pdf = $object->resolveDocumentModel();
 		$object->note_private = GETPOST('note_private', 'restricthtml');
 		$object->note_public = GETPOST('note_public', 'restricthtml');
 
@@ -1276,16 +1276,6 @@ if ($action == 'create') {
 		}
 	}
 
-	// Model
-	$liste = ModelePDFFicheinter::liste_modeles($db);
-	if (count($liste) > 0) {
-		print '<tr>';
-		print '<td>'.$langs->trans("DefaultModel").'</td>';
-		print '<td>';
-		print $form->selectarray('model', $liste, getDolGlobalString('FICHEINTER_ADDON_PDF'));
-		print "</td></tr>";
-	}
-
 	// Public note
 	print '<tr>';
 	print '<td class="tdtop">'.$langs->trans('NotePublic').'</td>';
@@ -1619,8 +1609,12 @@ if ($action == 'create') {
 			$url = dolBuildUrl(DOL_URL_ROOT.'/fichinter/card.php', array('id' => $object->id, 'action' => 'modify'), true);
 			print '<a class="fx-remision-button" href="'.dol_escape_htmltag($url).'">Editar remisión</a>';
 		}
-		print '<a class="fx-remision-button" href="'.dol_escape_htmltag($remisionPreviewUrl).'" target="_blank" rel="noopener">Vista previa</a>';
-		print '<a class="fx-remision-button'.($draft ? '' : ' fx-remision-primary').'" href="'.dol_escape_htmltag($remisionDownloadUrl).'">Descargar PDF</a>';
+		if ($canRenderRemision) {
+			print '<a class="fx-remision-button" href="'.dol_escape_htmltag($remisionPreviewUrl).'" target="_blank" rel="noopener">Vista previa</a>';
+			print '<a class="fx-remision-button'.($draft ? '' : ' fx-remision-primary').'" href="'.dol_escape_htmltag($remisionDownloadUrl).'">Descargar PDF</a>';
+		} else {
+			print '<span role="status">La plantilla de remisión no está disponible.</span>';
+		}
 		print '</div></section>';
 	}
 
@@ -2338,7 +2332,7 @@ if ($action == 'create') {
 		$filename = dol_sanitizeFileName($object->ref);
 		$filedir = getMultidirOutput($object)."/".$filename;
 		$urlsource = $_SERVER["PHP_SELF"]."?id=".$object->id;
-		$genallowed = $permissiontoread;
+		$genallowed = $permissiontoread && !$remisionWorkspace;
 		$delallowed = $permissiontoadd;
 		$liveDocumentUrls = array();
 		if ($canRenderRemision) {
@@ -2349,21 +2343,6 @@ if ($action == 'create') {
 			if ($object->resolveDocumentModel() === 'fractalyxremision') {
 				$liveDocumentUrls[$filename.'.pdf'] = $remisionLinks;
 			}
-			if (!$remisionWorkspace) {
-				print '<div class="tabsAction">';
-				print '<a class="butAction" href="'.dol_escape_htmltag($preview).'" target="_blank" rel="noopener">Previsualizar remisión</a> ';
-				print '<a class="butAction" href="'.dol_escape_htmltag($download).'">Descargar remisión</a>';
-				print '</div>';
-			}
-		}
-		if (!$remisionWorkspace && $permissiontoadd && isModEnabled('fractalyxserviceorder')) {
-			print '<a class="butAction" href="#renglones-remision">Ver renglones de la remisión</a> ';
-			print '<form method="POST" class="tabsAction" action="'.dol_escape_htmltag($urlsource).'">';
-			print '<input type="hidden" name="token" value="'.newToken().'">';
-			print '<input type="hidden" name="action" value="builddoc">';
-			print '<button type="submit" class="button" name="model" value="fractalyxremision">Generar remisión</button> ';
-			print '<button type="submit" class="button" name="model" value="fractalyxserviceorder">Generar orden de servicio</button>';
-			print '</form>';
 		}
 		print $formfile->showdocuments('ficheinter', $filename, $filedir, $urlsource, $genallowed, $delallowed, $object->resolveDocumentModel(), 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object, 0, 'remove_file', '', $liveDocumentUrls);
 
