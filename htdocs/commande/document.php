@@ -100,6 +100,14 @@ if ($object->id > 0) {
 }
 $result = restrictedArea($user, 'commande', $id, '');
 
+$orderPdf = GETPOST('orderpdf', 'aZ09', 1);
+if ($object->id > 0 && in_array($orderPdf, array('preview', 'download'), true)) {
+	require_once DOL_DOCUMENT_ROOT.'/core/modules/commande/doc/pdf_fractalyxserviceorder.modules.php';
+	$model = new pdf_fractalyxserviceorder($db);
+	$links = $object->getServiceOrderPdfLinks();
+	$model->renderPdf($object, $langs)->Output($links['name'], $orderPdf === 'preview' ? 'I' : 'D');
+	exit;
+}
 
 /*
  * Actions
@@ -193,10 +201,15 @@ if ($id > 0 || !empty($ref)) {
 
 		print dol_get_fiche_end();
 
+		$pdfLinks = $object->getServiceOrderPdfLinks();
+		print '<div class="tabsAction"><a class="butAction" target="_blank" rel="noopener" href="'.dol_escape_htmltag($pdfLinks['preview']).'">Vista previa del pedido</a> ';
+		print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a></div>';
+
 		$modulepart = 'commande';
 		$permissiontoadd = $user->hasRight('commande', 'creer');
 		$permtoedit = $user->hasRight('commande', 'creer');
 		$param = '&id='.$object->id.'&entity='.(empty($object->entity) ? $conf->entity : $object->entity);
+		$documentListOptions = array('livepdfname' => $pdfLinks['name'], 'livepdfpreview' => $pdfLinks['preview'], 'livepdfdownload' => $pdfLinks['download']);
 		include DOL_DOCUMENT_ROOT.'/core/tpl/document_actions_post_headers.tpl.php';
 	} else {
 		dol_print_error($db);

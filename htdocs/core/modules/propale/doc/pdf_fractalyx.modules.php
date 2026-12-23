@@ -215,26 +215,38 @@ class pdf_fractalyx extends pdf_cyan
 		$currency = $foreign ? $object->multicurrency_code : $conf->currency;
 		$prefix = $foreign ? 'multicurrency_total_' : 'total_';
 		$totals = array('SUBTOTAL' => $object->{$prefix.'ht'}, 'IVA' => $object->{$prefix.'tva'});
-		foreach (array(1, 2) as $index) {
-			$tax = $object->{$prefix.'localtax'.$index} ?? 0;
-			if ((float) $tax != 0) {
-				$totals['IMP. LOCAL '.$index] = $tax;
+		$retentionMode = $object->getRetentionMode();
+		if ($retentionMode !== '') {
+			$retentions = Propal::calculateRetentions((float) $object->{$prefix.'ht'}, $retentionMode, $foreign ? $currency : '');
+			$totals['ISR RET. 1.25 %'] = $foreign ? -$retentions['isr'] : $object->total_localtax1;
+			$totals['IVA RET. 10.6667 %'] = $foreign ? -$retentions['iva'] : $object->total_localtax2;
+		} else {
+			foreach (array(1, 2) as $index) {
+				$tax = $object->{$prefix.'localtax'.$index} ?? 0;
+				if ((float) $tax != 0) {
+					$totals['IMP. LOCAL '.$index] = $tax;
+				}
 			}
 		}
 		$totals['TOTAL '.$currency] = $object->{$prefix.'ttc'};
 		$note = trim(dol_string_nohtmltag((string) $object->note_public, 0));
+		$retentionNotices = array(
+			'none' => 'NOTA: ESTA COTIZACIÓN NO INCLUYE RETENCIONES. EL TOTAL CONSIDERA EL SUBTOTAL Y EL IVA TRASLADADO INDICADO.',
+			'isr' => 'NOTA: SE DESCUENTA ISR RETENIDO DEL 1.25 % SOBRE EL SUBTOTAL. TOTAL = SUBTOTAL + IVA TRASLADADO - ISR RETENIDO.',
+			'isr_iva' => 'NOTA: SE DESCUENTA ISR DEL 1.25 % E IVA RETENIDO DEL 10.6667 % SOBRE EL SUBTOTAL. TOTAL = SUBTOTAL + IVA TRASLADADO - ISR RETENIDO - IVA RETENIDO.',
+		);
+		$retentionNotice = $retentionNotices[$retentionMode] ?? 'NOTA: EL TOTAL CONSIDERA LOS IMPUESTOS Y LAS RETENCIONES GUARDADOS EN ESTA COTIZACIÓN.';
 		$pdf->Ln(1);
 		$pdf->SetFont('', '', 9);
-		$longNote = $pdf->getStringHeight(($pdf->getPageWidth() - 24) * 0.73, 'NOTA: '.$note) > 16;
-		$html = '<table cellpadding="2"><tr nobr="true"><td width="73%"'.($note && !$longNote ? ' bgcolor="#fff500"' : '').'>'
-			.($note && !$longNote ? '<b>NOTA: '.dol_htmlentitiesbr($note).'</b>' : '').'</td>'
-			.'<td width="27%"><table border="1" cellpadding="2">';
+		$html = '<table cellpadding="2"><tr nobr="true"><td width="65%" bgcolor="#fff500">'
+			.'<b>'.dol_htmlentities($retentionNotice).'</b></td>'
+			.'<td width="35%"><table border="1" cellpadding="2">';
 		foreach ($totals as $label => $value) {
 			$html .= '<tr'.($value < 0 ? ' bgcolor="#fff500"' : '').'><td style="border: 1px solid #ab2424;" align="center"><b>'.$label.'</b></td>'
 				.'<td style="border: 1px solid #ab2424;" align="right"><b>$'.price($value, 0, $outputlangs).'</b></td></tr>';
 		}
 		$pdf->writeHTML($html.'</table></td></tr></table>', false, false, true, false, '');
-		if ($longNote) {
+		if ($note !== '') {
 			$pdf->writeHTML('<b>NOTA:</b> '.dol_htmlentitiesbr($note), true, false, true, false, '');
 		}
 
@@ -275,15 +287,13 @@ class pdf_fractalyx extends pdf_cyan
 				$html .= ($index + 1).'. '.dol_htmlentities($term).'<br>';
 			}
 		}
-		if (!getDolGlobalString('PROPOSAL_PDF_HIDE_PAYMENTMODE')) {
-			$html .= '<b>NUESTRAS FORMAS DE PAGO:</b><br>';
-			if ($object->mode_reglement_code) {
-				$key = 'PaymentType'.$object->mode_reglement_code;
-				$method = $outputlangs->transnoentities($key);
-				$html .= 'Forma seleccionada: '.dol_htmlentities($method === $key ? $object->mode_reglement : $method).'<br>';
-			}
-			$html .= '1. Efectivo<br>2. Transferencia electrónica<br>3. Depósito bancario<br>4. Tarjeta<br>';
+		$html .= '<b>NUESTRAS FORMAS DE PAGO:</b><br>';
+		if ($object->mode_reglement_code) {
+			$key = 'PaymentType'.$object->mode_reglement_code;
+			$method = $outputlangs->transnoentities($key);
+			$html .= 'Forma seleccionada: '.dol_htmlentities($method === $key ? $object->mode_reglement : $method).'<br>';
 		}
+		$html .= '1. Efectivo<br>2. Transferencia electrónica<br>3. Depósito bancario o tarjeta<br>';
 		if (getDolGlobalString('PROPOSAL_FREE_TEXT')) {
 			$html .= '<br>'.dol_htmlentitiesbr(getDolGlobalString('PROPOSAL_FREE_TEXT'));
 		}

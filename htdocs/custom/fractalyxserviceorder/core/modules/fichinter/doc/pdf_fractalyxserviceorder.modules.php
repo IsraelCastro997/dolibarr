@@ -29,7 +29,7 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 	/**
 	 * Create the PDF in the standard intervention document folder.
 	 *
-	 * @param Fichinter  $object          Intervention
+	 * @param Fichinter|Commande $object Intervention or customer order
 	 * @param ?Translate $outputlangs     Document language
 	 * @param string     $srctemplatepath Source template path
 	 * @param int        $hidedetails     Hide details
@@ -43,9 +43,10 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 
 		$outputlangs = $outputlangs ?: $langs;
 		$outputlangs->loadLangs(array('main', 'companies', 'interventions'));
-		$baseDir = $conf->ficheinter->multidir_output[$object->entity] ?? $conf->ficheinter->dir_output;
+		$output = $object->element === 'commande' ? $conf->commande : $conf->ficheinter;
+		$baseDir = $output->multidir_output[$object->entity] ?? $output->dir_output;
 		if (empty($baseDir)) {
-			$this->error = $langs->trans('ErrorConstantNotDefined', 'FICHEINTER_OUTPUTDIR');
+			$this->error = $langs->trans('ErrorConstantNotDefined', $object->element === 'commande' ? 'COMMANDE_OUTPUTDIR' : 'FICHEINTER_OUTPUTDIR');
 			return 0;
 		}
 		$ref = $object->specimen ? 'SPECIMEN' : dol_sanitizeFileName($object->ref);
@@ -84,7 +85,7 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 	/**
 	 * Render an intervention document without saving an attachment.
 	 *
-	 * @param Fichinter $object Intervention
+	 * @param Fichinter|Commande $object Intervention or customer order
 	 * @param Translate $outputlangs Document language
 	 * @return TCPDF
 	 */
@@ -110,8 +111,136 @@ class pdf_fractalyxserviceorder extends pdf_soleil
 		$pdf->AddPage();
 
 		$logoDir = $conf->mycompany->multidir_output[$object->entity] ?? $conf->mycompany->dir_output;
-		$this->renderDocument($pdf, $object, $outputlangs, $contact, $logoDir);
+		if ($object->element === 'commande') {
+			$this->renderCustomerOrder($pdf, $object, $outputlangs, $contact, $logoDir);
+		} else {
+			$this->renderDocument($pdf, $object, $outputlangs, $contact, $logoDir);
+		}
 		return $pdf;
+	}
+
+	/**
+	 * @param TCPDF $pdf PDF instance
+	 * @param Commande $order Customer order
+	 * @param Translate $outputlangs Document language
+	 * @param Contact|string $contact Customer contact
+	 * @param string $logoDir Company document directory
+	 * @return void
+	 */
+	protected function renderCustomerOrder($pdf, $order, $outputlangs, $contact, $logoDir)
+	{
+		$pdf->SetFont('', '', 8.5);
+		$encode = static function ($value) {
+			return dol_htmlentitiesbr(trim(dol_string_nohtmltag((string) $value, 0)));
+		};
+		$date = static function ($value) use ($outputlangs) {
+			return $value ? dol_print_date($value, 'day', 'tzserver', $outputlangs) : '________________';
+		};
+		$company = $this->emetteur;
+		$customer = $order->thirdparty;
+		$fields = $order->array_options ?? array();
+		$style = 'border-color:#a83d42;color:#272020;';
+		$headingStyle = 'background-color:#f4dddd;color:#77282d;';
+		$agents = array('PQS' => 'PQS', 'CO2' => 'CO2', 'AGUA' => 'Agua', 'LIMPIO' => 'A. limpio', 'AFFF' => 'AFFF', 'K' => 'Clase K');
+		$lines = array();
+		foreach ($order->lines as $line) {
+			if ((int) $line->product_type === 9) {
+				continue;
+			}
+			$details = $line->array_options ?? array();
+			$description = $line->product_label ?: $line->label;
+			$notes = trim(dol_string_nohtmltag((string) $line->desc, 0));
+			if ($notes !== '' && $notes !== $description) {
+				$description .= ($description !== '' ? "\n" : '').$notes;
+			}
+			if ((float) $line->subprice > 0) {
+				$description .= "\nP. unitario: $".price($line->subprice, 0, $outputlangs);
+			}
+			$lines[] = array(
+				$details['options_fx_qty'] ?? $line->qty,
+				($details['options_fx_model'] ?? '') ?: $line->product_ref,
+				$details['options_fx_agent'] ?? '',
+				$description,
+			);
+		}
+		$rowsPerPage = 8;
+		$pages = array_chunk($lines ?: array(array('', '', '', '')), $rowsPerPage);
+		foreach ($pages as $index => $rows) {
+			if ($index > 0) {
+				$pdf->AddPage();
+			}
+			$pdf->SetDrawColor(168, 61, 66);
+			$pdf->RoundedRect(6, 6, $pdf->getPageWidth() - 12, $pdf->getPageHeight() - 12, 4);
+			$logo = $logoDir.'/logos/'.($company->logo ?? '');
+			if (!empty($company->logo) && is_readable($logo) && !getDolGlobalInt('PDF_DISABLE_MYCOMPANY_LOGO')) {
+				$pdf->Image($logo, 12, 10, 30, 22, '', '', '', false, 300, '', false, false, 0, 'CM');
+			}
+			$pdf->SetXY(49, 11);
+			$whatsapp = ($company->socialnetworks['whatsapp'] ?? '') ?: ($company->phone_mobile ?? '');
+			$channels = array_filter(array($company->phone ? 'Tel. '.$company->phone : '', $whatsapp ? 'WhatsApp '.$whatsapp : '', $company->email));
+			$pdf->writeHTMLCell(153, 0, '', '', '<span style="color:#77282d;font-size:13pt;"><b>'.$encode($company->name).'</b></span><br>'
+				.$encode(trim($company->address.' '.$company->zip.' '.$company->town)).'<br>'
+				.'RFC '.$encode($company->idprof1).'<br>'.$encode(implode(' · ', $channels)), 0, 1);
+			$headerBottom = $pdf->GetY();
+			$pdf->writeHTMLCell(62, 0, 207, 11, '<div style="text-align:center;color:#77282d;">NOM-154-SCFI-2005<br><b>ORDEN DE SERVICIO</b><br><span style="font-size:14pt;">No. '.$encode($order->ref).'</span></div>', 1, 1, false, true);
+			$pdf->SetY(max(33, $headerBottom + 2, $pdf->GetY() + 2));
+
+			$html = '<table border="1" cellpadding="3" style="'.$style.'"><tr><td width="58%"><b>Razón social</b> '.$encode($customer->name ?? '').'</td>'
+				.'<td width="22%"><b>RFC</b> '.$encode($customer->idprof1 ?? '').'</td><td width="20%"><b>Fecha</b> '.$date($order->date).'</td></tr>'
+				.'<tr><td><b>Domicilio</b> '.$encode(trim(($customer->address ?? '').' '.($customer->zip ?? '').' '.($customer->town ?? ''))).'</td>'
+				.'<td><b>Factura</b> '.$encode($fields['options_fx_invoice'] ?? '________________').'</td><td><b>Recepción</b> '.$date($fields['options_fx_received'] ?? null).'</td></tr>'
+				.'<tr><td><b>Atención</b> '.$encode($contact ? $contact->getFullName($outputlangs) : '').'</td>'
+				.'<td><b>Tel.</b> '.$encode($contact ? ($contact->phone_pro ?: $customer->phone) : ($customer->phone ?? '')).'</td>'
+				.'<td><b>Entrega</b> '.$date(($fields['options_fx_delivered'] ?? null) ?: $order->delivery_date).'</td></tr></table><br><br>';
+			$html .= '<table border="1" cellpadding="3" style="'.$style.'"><thead><tr style="'.$headingStyle.'">'
+				.'<th width="8%">Cantidad</th><th width="13%">Modelo</th>';
+			foreach ($agents as $label) {
+				$html .= '<th width="6%" align="center">'.$label.'</th>';
+			}
+			$html .= '<th width="43%">Servicio y observaciones</th></tr></thead>';
+			foreach (array_pad($rows, $rowsPerPage, array('', '', '', '')) as list($qty, $model, $agent, $description)) {
+				$html .= '<tr nobr="true"><td width="8%" height="18" align="center">'.$encode($qty).'</td><td width="13%">'.$encode($model).'</td>';
+				foreach ($agents as $code => $label) {
+					$html .= '<td width="6%" align="center">'.($agent === $code ? 'X' : '').'</td>';
+				}
+				$html .= '<td width="43%">'.($description !== '' ? $encode($description) : '&nbsp;').'</td></tr>';
+			}
+			$html .= '</table>';
+			$html = str_replace(array('<td', '<th '), array('<td style="border:0.3px solid #a83d42;"', '<th style="border:0.3px solid #a83d42;" '), $html);
+			$pdf->writeHTML($html, true, false, true, false, '');
+		}
+
+		$box = static function ($key) use ($fields, $encode) {
+			$value = $fields['options_'.$key] ?? '';
+			return $value !== '' && $value !== null ? $encode($value) : '________';
+		};
+		$parts = '<table border="1" cellpadding="2"><tr style="'.$headingStyle.'"><td width="75%">Especificación</td><td width="25%">Piezas</td></tr>';
+		$partLines = preg_split('/\R/', trim(dol_string_nohtmltag((string) ($fields['options_fx_parts'] ?? ''), 0)));
+		foreach (array_pad($partLines, 4, '') as $part) {
+			$columns = explode('|', $part, 2);
+			$parts .= '<tr><td>'.$encode($columns[0]).'&nbsp;</td><td align="center">'.$encode($columns[1] ?? '').'&nbsp;</td></tr>';
+		}
+		$parts .= '</table>';
+		$service = $fields['options_fx_service'] ?? '';
+		$serviceOptions = array('maintenance' => 'Mantenimiento', 'recharge' => 'Recarga', 'retirement' => 'Baja');
+		$serviceText = '';
+		foreach ($serviceOptions as $key => $label) {
+			$serviceText .= ($service === $key ? '[X] ' : '[ ] ').$label.'<br>';
+		}
+		$html = '<br><table nobr="true" border="1" cellpadding="4" style="'.$style.'"><tr>'
+			.'<td width="23%"><b>Mangueras contra incendio</b><br>Cantidad: '.$box('fx_hoses_qty').'<br>Servicio: '.$box('fx_hoses_service').'<br>Prueba hidrostática: '.$box('fx_hoses_test').'</td>'
+			.'<td width="27%"><b>Refacciones</b><br>'.$parts.'</td>'
+			.'<td width="27%"><b>Extintores emergentes</b><br>Prestados: '.$box('fx_loan_out').'<br>Recolectados: '.$box('fx_loan_back').'<br>Faltantes: '.$box('fx_loan_missing').'<br>'.$serviceText.'</td>'
+			.'<td width="23%"><b>Aire autónomo</b><br>Cantidad: '.$box('fx_air_qty').'<br>Servicio: '.$box('fx_air_service').'<br>Prueba hidrostática: '.$box('fx_air_test').'</td></tr></table>';
+		$html = str_replace('<td', '<td style="border:0.3px solid #a83d42;"', $html);
+		if (trim((string) $order->note_public) !== '') {
+			$html .= '<p><b>Observaciones generales</b> '.$encode($order->note_public).'</p>';
+		}
+		$loanAmount = price(getDolGlobalFloat('FRACTALYX_LOAN_UNIT_DEPOSIT', 300), 0, $outputlangs);
+		$html .= '<p style="font-size:8pt;">Recibí de '.$encode($company->name).' extintores emergentes de P.Q.S. ABC en calidad de préstamo por el tiempo que duren mis servicios en su taller. Me comprometo a entregarlos al recibir mis equipos. Si no los devuelvo, pagaré $'.$loanAmount.' más IVA por cada extintor.</p>';
+		$html .= '<br><table nobr="true" cellpadding="2"><tr><td>________________________<br>Autorización / Nombre y firma</td>'
+			.'<td>________________________<br>Recibí equipo<br>'.$encode($fields['options_fx_received_by'] ?? '').'</td><td>________________________<br>Nombre y firma</td></tr></table>';
+		$pdf->writeHTML($html, true, false, true, false, '');
 	}
 
 	/**

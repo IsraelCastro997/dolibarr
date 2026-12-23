@@ -1,0 +1,101 @@
+.fx-order-create [hidden] {
+	display: none !important;
+}
+
+.fx-order-create > .fichecenter,
+.fx-order-workshop {
+	max-width: 1120px;
+}
+
+.fx-order-workshop {
+	margin: 18px 0;
+	padding: 18px;
+	border: 1px solid #d9dee7;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.fx-order-workshop-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+
+.fx-order-workshop-heading h2 {
+	margin: 0;
+	color: #24344d;
+	font-size: 18px;
+}
+
+.fx-order-workshop-groups {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin: 12px 0;
+}
+
+.fx-order-workshop-group {
+	min-width: 0;
+	align-self: start;
+	border: 1px solid #d9dee7;
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.fx-order-workshop-group:first-child,
+.fx-order-workshop-group:has(.field_options_fx_parts) {
+	grid-column: 1 / -1;
+}
+
+.fx-order-workshop-group > summary {
+	padding: 12px 14px;
+	background: #f3f5f8;
+	color: #24344d;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.fx-order-workshop-group table {
+	margin: 0;
+	border: 0;
+}
+
+.fx-order-workshop-group td {
+	padding: 9px 12px;
+}
+
+.fx-order-workshop-group textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 72px;
+}
+
+.fx-order-workshop-group input,
+.fx-order-workshop-group .select2-container {
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.fx-order-workshop-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding-top: 8px;
+}
+
+@media (max-width: 760px) {
+	.fx-order-workshop-groups {
+		grid-template-columns: 1fr;
+	}
+
+	.fx-order-workshop-heading {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.fx-order-workshop-group td {
+		overflow-wrap: anywhere;
+	}
+}

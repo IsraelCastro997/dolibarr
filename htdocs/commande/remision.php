@@ -96,6 +96,11 @@ if ($orderId > 0) {
 		$remision->model_pdf = 'fractalyxremision';
 		$remision->description = 'Remisión del pedido '.$order->ref;
 		$remision->ref_client = $order->ref_client;
+		foreach (array('fx_received', 'fx_invoice', 'fx_parts') as $key) {
+			if (isset($order->array_options['options_'.$key])) {
+				$remision->array_options['options_'.$key] = $order->array_options['options_'.$key];
+			}
+		}
 		if ($order->delivery_date) {
 			$remision->array_options['options_fx_delivered'] = $order->delivery_date;
 		}
@@ -139,8 +144,9 @@ if ($orderId > 0) {
 				$description = dol_concatdesc(dol_escape_htmltag((string) $description), (string) $line->desc);
 				$fields = array(
 					'options_fx_qty' => (int) $line->qty,
-					'options_fx_model' => (string) $line->product_ref,
+					'options_fx_model' => (string) (($line->array_options['options_fx_model'] ?? '') ?: $line->product_ref),
 					'options_fx_unit_price' => price2num($line->total_ht / $line->qty, 'MU'),
+					'options_fx_agent' => $line->array_options['options_fx_agent'] ?? '',
 				);
 				if ($remision->addline($user, $remision->id, $description, $order->delivery_date ?: dol_now(), 0, $fields) <= 0) {
 					$errorMessage = $remision->error ?: 'No se pudo copiar un renglón del pedido.';

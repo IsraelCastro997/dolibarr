@@ -104,6 +104,18 @@ $contactid =  GETPOSTINT('contactid');
 $projectid =  GETPOSTINT('projectid');
 $origin    =  GETPOST('origin', 'alpha');
 $originid  = (GETPOSTINT('originid') ? GETPOSTINT('originid') : GETPOSTINT('origin_id'));    // For backward compatibility
+$simplifiedOrderForm = getDolGlobalInt('FRACTALYX_SIMPLIFIED_ORDER_FORM', 1) === 1;
+$hiddenCommercialRow = $simplifiedOrderForm ? ' hidden' : '';
+$orderFieldsError = '';
+if ($simplifiedOrderForm) {
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/fractalyxorder.lib.php';
+	if (empty($user->socid) && $user->hasRight('commande', 'creer')) {
+		$orderFieldsError = fractalyxEnsureOrderFields($db);
+		if ($orderFieldsError !== '') {
+			setEventMessages($orderFieldsError, null, 'errors');
+		}
+	}
+}
 $rank      = (GETPOSTINT('rank') > 0) ? GETPOSTINT('rank') : -1;
 
 // Type Contact default
@@ -192,6 +204,29 @@ if ($reshook < 0) {
 }
 
 if (empty($reshook)) {
+	if ($action === 'saveworkshop' && $simplifiedOrderForm && $orderFieldsError === '' && $usercancreate && empty($user->socid) && $object->id > 0) {
+		$object->oldcopy = dol_clone($object, 2);
+		foreach (fractalyxOrderFieldDefinitions()['commande'] as $key => $definition) {
+			if ($extrafields->setOptionalsFromPost(null, $object, $key) < 0) {
+				setEventMessages($extrafields->error, $extrafields->errors, 'errors');
+				$error++;
+			}
+		}
+		if (!$error) {
+			$db->begin();
+			if ($object->insertExtraFields('ORDER_MODIFY', $user) < 0) {
+				$db->rollback();
+				setEventMessages($object->error, $object->errors, 'errors');
+				$error++;
+			} else {
+				$db->commit();
+				setEventMessages('Datos de taller guardados.', null, 'mesgs');
+				header('Location: '.DOL_URL_ROOT.'/commande/card.php?id='.$object->id.'#datos-taller');
+				exit;
+			}
+		}
+		$action = 'editworkshop';
+	}
 	$backurlforlist = DOL_URL_ROOT . '/commande/list.php';
 
 	if (empty($backtopage) || ($cancel && empty($id))) {
@@ -447,8 +482,15 @@ if (empty($reshook)) {
 		$object->setProject(GETPOSTINT('projectid'));
 	} elseif ($action == 'add' && $usercancreate) {
 		// Add order
+		if ($orderFieldsError !== '') {
+			$action = 'create';
+			$error++;
+		}
 		$datecommande = dol_mktime(12, 0, 0, GETPOSTINT('remonth'), GETPOSTINT('reday'), GETPOSTINT('reyear'));
 		$date_delivery = dol_mktime(GETPOSTINT('liv_hour'), GETPOSTINT('liv_min'), 0, GETPOSTINT('liv_month'), GETPOSTINT('liv_day'), GETPOSTINT('liv_year'));
+		if ($simplifiedOrderForm && !GETPOSTISSET('reyear') && !GETPOSTISSET('remonth') && !GETPOSTISSET('reday')) {
+			$datecommande = dol_now();
+		}
 
 		if ($datecommande == '') {
 			setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentities('Date')), null, 'errors');
@@ -474,7 +516,7 @@ if (empty($reshook)) {
 			$object->source = GETPOSTINT('source_id');
 			$object->fk_project = GETPOSTINT('projectid');
 			$object->ref_client = GETPOST('ref_client', 'alpha');
-			$object->model_pdf = GETPOST('model');
+			$object->model_pdf = 'fractalyxserviceorder';
 			$object->cond_reglement_id = GETPOSTINT('cond_reglement_id');
 			$object->deposit_percent = GETPOSTFLOAT('cond_reglement_id_deposit_percent');
 			$object->mode_reglement_id = GETPOSTINT('mode_reglement_id');
@@ -490,6 +532,30 @@ if (empty($reshook)) {
 			$object->location_incoterms = GETPOST('location_incoterms', 'alpha');
 			$object->multicurrency_code = GETPOST('multicurrency_code', 'alpha');
 			$object->multicurrency_tx = GETPOSTFLOAT('originmulticurrency_tx');
+			if ($simplifiedOrderForm) {
+				$defaultsSource = null;
+				if ($origin && $originid && $origin !== 'project') {
+					$sourceDefaults = fetchObjectByElement($originid, $origin);
+					if (is_object($sourceDefaults) && (int) $sourceDefaults->socid === (int) $object->socid) {
+						$defaultsSource = $sourceDefaults;
+					}
+				}
+				$defaultProperties = array(
+					'cond_reglement_id', 'deposit_percent', 'mode_reglement_id', 'fk_account',
+					'availability_id', 'demand_reason_id', 'shipping_method_id', 'note_private',
+				);
+				foreach ($defaultProperties as $property) {
+					$postName = $property === 'deposit_percent' ? 'cond_reglement_id_deposit_percent' : $property;
+					if (!GETPOSTISSET($postName)) {
+						$object->{$property} = $property === 'note_private'
+							? $object->getDefaultCreateValueFor('note_private', $defaultsSource->note_private ?? null)
+							: ($defaultsSource->{$property} ?? $object->thirdparty->{$property} ?? null);
+					}
+				}
+				if (!GETPOSTISSET('liv_year') && !GETPOSTISSET('liv_month') && !GETPOSTISSET('liv_day')) {
+					$object->delivery_date = $defaultsSource->delivery_date ?? null;
+				}
+			}
 			// Fill array 'array_options' with data from add form
 			$ret = $extrafields->setOptionalsFromPost(null, $object);
 			if ($ret < 0) {
@@ -2381,7 +2447,7 @@ if ($action == 'create') {
 }
 $help_url = 'EN:Customers_Orders|FR:Commandes_Clients|ES:Pedidos de clientes|DE:Modul_Kundenaufträge';
 
-llxHeader('', $title, $help_url, '', 0, 0, '', '', '', 'mod-order page-card');
+llxHeader('', $title, $help_url, '', 0, 0, '', $simplifiedOrderForm ? array('/commande/workshop.css') : '', '', 'mod-order page-card');
 
 $form = new Form($db);
 $formfile = new FormFile($db);
@@ -2394,7 +2460,7 @@ if (isModEnabled('project')) {
 
 // Mode creation
 if ($action == 'create' && $usercancreate) {
-	print load_fiche_titre($langs->trans('CreateOrder'), '', 'order');
+	print load_fiche_titre($simplifiedOrderForm ? 'Crear pedido de servicio' : $langs->trans('CreateOrder'), '', 'order');
 
 	$soc = new Societe($db);
 	if ($socid > 0) {
@@ -2530,7 +2596,7 @@ if ($action == 'create' && $usercancreate) {
 		}
 	}
 
-	print '<form name="crea_commande" action="' . $_SERVER["PHP_SELF"] . '" method="POST">';
+	print '<form name="crea_commande"'.($simplifiedOrderForm ? ' class="fx-order-create"' : '').' action="' . $_SERVER["PHP_SELF"] . '" method="POST">';
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 	print '<input type="hidden" name="action" value="add">';
 	print '<input type="hidden" name="changecompany" value="0">';	// will be set to 1 by javascript so we know post is done after a company change
@@ -2607,15 +2673,20 @@ if ($action == 'create' && $usercancreate) {
 			// Contacts (ask contact only if thirdparty already defined).
 			// print "<tr><td>".$langs->trans("DefaultContact").'</td><td>';
 			print "<tr><td>";
-			print $form->textwithpicto($langs->trans("DefaultContact"), $langs->trans("TypeContact_commande_external_" . $type_contact_code));
+			print $form->textwithpicto($simplifiedOrderForm ? 'Atención / contacto' : $langs->trans("DefaultContact"), $langs->trans("TypeContact_commande_external_" . $type_contact_code));
 			print '</td><td>';
 			print img_picto('', 'contact', 'class="pictofixedwidth"');
 			//print $form->selectcontacts($soc->id, $contactid, 'contactid', 1, empty($srccontactslist) ? "" : $srccontactslist, '', 1, 'maxwidth300 widthcentpercentminusx');
 			print $form->select_contact($soc->id, $contactid, 'contactid', 1, empty($srccontactslist) ? "" : $srccontactslist, '', 1, 'maxwidth300 widthcentpercentminusx', true);
 			print '</td></tr>';
 
+			if ($simplifiedOrderForm) {
+				print '<tr><td>RFC del cliente</td><td>'.dol_escape_htmltag((string) $soc->idprof1).'</td></tr>';
+				print '<tr><td>Domicilio del cliente</td><td>'.dol_htmlentitiesbr(trim($soc->address.' '.$soc->zip.' '.$soc->town)).'</td></tr>';
+			}
+
 			// Line with information on Third Party Discounts
-			print '<tr><td>' . $langs->trans('Discounts') . '</td><td>';
+			print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans('Discounts') . '</td><td>';
 
 			$absolute_discount = $soc->getAvailableDiscounts();
 
@@ -2628,7 +2699,7 @@ if ($action == 'create' && $usercancreate) {
 		}
 
 		// Date
-		$dateorder = (getDolGlobalString('MAIN_DO_NOT_AUTOFILL_DATE_ORDER') ? -1 : '');		// By default '' so we will autofill date. -1 means keep empty.
+		$dateorder = (!$simplifiedOrderForm && getDolGlobalString('MAIN_DO_NOT_AUTOFILL_DATE_ORDER') ? -1 : '');
 
 		print '<tr><td class="fieldrequired">' . $langs->trans('Date') . '</td><td>';
 		print img_picto('', 'action', 'class="pictofixedwidth"');
@@ -2640,38 +2711,43 @@ if ($action == 'create' && $usercancreate) {
 		print '<td colspan="3">';
 		$date_delivery = ($date_delivery ? $date_delivery : $object->delivery_date);
 		print img_picto('', 'action', 'class="pictofixedwidth"');
-		print $form->selectDate($date_delivery ? $date_delivery : -1, 'liv_', 1, 1, 1);
+		print $form->selectDate($date_delivery ? $date_delivery : -1, 'liv_', $simplifiedOrderForm ? 0 : 1, $simplifiedOrderForm ? 0 : 1, 1);
+		if ($simplifiedOrderForm) {
+			$deliveryParts = $date_delivery ? dol_getdate($date_delivery) : array('hours' => 0, 'minutes' => 0);
+			print '<input type="hidden" name="liv_hour" value="'.(GETPOSTISSET('liv_hour') ? GETPOSTINT('liv_hour') : (int) $deliveryParts['hours']).'">';
+			print '<input type="hidden" name="liv_min" value="'.(GETPOSTISSET('liv_min') ? GETPOSTINT('liv_min') : (int) $deliveryParts['minutes']).'">';
+		}
 		print "</td>\n";
 		print '</tr>';
 
 		// Delivery delay
-		print '<tr class="fielddeliverydelay"><td>' . $langs->trans('AvailabilityPeriod') . '</td><td>';
+		print '<tr class="fielddeliverydelay"'.$hiddenCommercialRow.'><td>' . $langs->trans('AvailabilityPeriod') . '</td><td>';
 		print img_picto('', 'clock', 'class="pictofixedwidth"');
 		$form->selectAvailabilityDelay((GETPOSTISSET('availability_id') ? GETPOST('availability_id') : $availability_id), 'availability_id', '', 1, 'maxwidth200 widthcentpercentminusx');
 		print '</td></tr>';
 
 		// Terms of payment
-		print '<tr><td class="nowrap">' . $langs->trans('PaymentConditionsShort') . '</td><td>';
+		print '<tr'.$hiddenCommercialRow.'><td class="nowrap">' . $langs->trans('PaymentConditionsShort') . '</td><td>';
 		print img_picto('', 'payment', 'class="pictofixedwidth"');
 		print $form->getSelectConditionsPaiements((int) $cond_reglement_id, 'cond_reglement_id', 1, 1, 0, 'maxwidth200 widthcentpercentminusx', (float) $deposit_percent);
 		print '</td></tr>';
 
 		// Payment mode
-		print '<tr><td>' . $langs->trans('PaymentMode') . '</td><td>';
+		print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans('PaymentMode') . '</td><td>';
 		print img_picto('', 'bank', 'class="pictofixedwidth"');
 		print $form->select_types_paiements((string) $mode_reglement_id, 'mode_reglement_id', 'CRDT', 0, 1, 0, 0, 1, 'maxwidth200 widthcentpercentminusx', 1);
 		print '</td></tr>';
 
 		// Bank Account
 		if (getDolGlobalString('BANK_ASK_PAYMENT_BANK_DURING_ORDER') && isModEnabled("bank")) {
-			print '<tr><td>' . $langs->trans('BankAccount') . '</td><td>';
+			print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans('BankAccount') . '</td><td>';
 			print img_picto('', 'bank_account', 'class="pictofixedwidth"') . $form->select_comptes((int) $fk_account, 'fk_account', 0, '', 1, '', 0, 'maxwidth200 widthcentpercentminusx', 1);
 			print '</td></tr>';
 		}
 
 		// Shipping Method
 		if (isModEnabled('shipping')) {
-			print '<tr><td>' . $langs->trans('SendingMethod') . '</td><td>';
+			print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans('SendingMethod') . '</td><td>';
 			print img_picto('', 'object_dolly', 'class="pictofixedwidth"');
 			$form->selectShippingMethod(((GETPOSTISSET('shipping_method_id') && GETPOSTINT('shipping_method_id') > 0) ? GETPOST('shipping_method_id') : $shipping_method_id), 'shipping_method_id', '', 1, '', 0, 'maxwidth200 widthcentpercentminusx');	// -1 is the "no value" placeholder for this select, not 0, so it must not override the fresh thirdparty default after a company change
 			print '</td></tr>';
@@ -2685,7 +2761,7 @@ if ($action == 'create' && $usercancreate) {
 		}
 
 		// Source / Channel - What trigger creation
-		print '<tr><td>' . $langs->trans('Source') . '</td><td>';
+		print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans('Source') . '</td><td>';
 		print img_picto('', 'question', 'class="pictofixedwidth"');
 		$form->selectInputReason((GETPOSTISSET('demand_reason_id') ? GETPOST('demand_reason_id') : $demand_reason_id), 'demand_reason_id', '', 1, 'maxwidth200 widthcentpercentminusx');
 		print '</td></tr>';
@@ -2695,7 +2771,7 @@ if ($action == 'create' && $usercancreate) {
 		// Project
 		if (isModEnabled('project')) {
 			$langs->load("projects");
-			print '<tr>';
+			print '<tr'.$hiddenCommercialRow.'>';
 			print '<td>'.$langs->trans("Project").'</td><td>';
 			print img_picto('', 'project', 'class="pictofixedwidth"').$formproject->select_projects((($soc->id > 0  && !getDolGlobalString('PROJECT_CAN_ALWAYS_LINK_TO_ALL_CUSTOMERS')) ? $soc->id : -1), (GETPOSTISSET('projectid') ? GETPOST('projectid') : $projectid), 'projectid', 0, 0, 1, 1, 0, 0, 0, '', 1, 0, 'maxwidth500 widthcentpercentminusxx');
 			print ' <a href="'.DOL_URL_ROOT.'/projet/card.php?socid='.$soc->id.'&action=create&status=1&backtopage='.urlencode($_SERVER["PHP_SELF"].'?action=create&socid='.$soc->id).'"><span class="fa fa-plus-circle valignmiddle" title="'.$langs->trans("AddProject").'"></span></a>';
@@ -2705,7 +2781,7 @@ if ($action == 'create' && $usercancreate) {
 
 		// Incoterms
 		if (isModEnabled('incoterm')) {
-			print '<tr>';
+			print '<tr'.$hiddenCommercialRow.'>';
 			print '<td><label for="incoterm_id">' . $form->textwithpicto($langs->trans("IncotermLabel"), !empty($objectsrc->fk_incoterms) ? (string) $objectsrc->fk_incoterms : (string) $soc->fk_incoterms, 1) . '</label></td>';
 			print '<td class="maxwidthonsmartphone">';
 			$incoterm_id = GETPOST('incoterm_id');
@@ -2739,24 +2815,24 @@ if ($action == 'create' && $usercancreate) {
 				}
 			}
 
-			print $object->showOptionals($extrafields, 'create', $parameters);
-		}
-
-		// Template to use by default
-		include_once DOL_DOCUMENT_ROOT . '/core/modules/commande/modules_commande.php';
-		$list = ModelePDFCommandes::liste_modeles($db);
-		if (is_array($list) && count($list) > 0) {
-			print '<tr><td>' . $langs->trans('DefaultModel') . '</td>';
-			print '<td>';
-			$preselected = getDolGlobalString('COMMANDE_ADDON_PDF');
-			print img_picto('', 'pdf', 'class="pictofixedwidth"');
-			print $form->selectarray('model', $list, $preselected, 0, 0, 0, '', 0, 0, 0, '', 'maxwidth200 widthcentpercentminusx', 1);
-			print "</td></tr>";
+			if ($simplifiedOrderForm) {
+				if (!GETPOSTISSET('options_fx_receivedday') && empty($object->array_options['options_fx_received'])) {
+					$object->array_options['options_fx_received'] = dol_now();
+				}
+				print '<tr><td colspan="4">'.fractalyxOrderWorkshopForm($object, $extrafields, 'create').'</td></tr>';
+				$remainingFields = clone $extrafields;
+				foreach (fractalyxOrderFieldDefinitions()['commande'] as $key => $definition) {
+					unset($remainingFields->attributes['commande']['label'][$key]);
+				}
+				print $object->showOptionals($remainingFields, 'create', $parameters);
+			} else {
+				print $object->showOptionals($extrafields, 'create', $parameters);
+			}
 		}
 
 		// Multicurrency
 		if (isModEnabled("multicurrency")) {
-			print '<tr>';
+			print '<tr'.$hiddenCommercialRow.'>';
 			print '<td>' . $form->editfieldkey("Currency", 'multicurrency_code', '', $object, 0) . '</td>';
 			print '<td class="maxwidthonsmartphone">';
 			print img_picto('', 'currency', 'class="pictofixedwidth"') . $form->selectMultiCurrency(((GETPOSTISSET('multicurrency_code') && !GETPOST('changecompany')) ? GETPOST('multicurrency_code') : $currency_code), 'multicurrency_code', 0, '', false, 'maxwidth200 widthcentpercentminusx');
@@ -2765,14 +2841,14 @@ if ($action == 'create' && $usercancreate) {
 
 		// Categories
 		if (isModEnabled('category')) {
-			print '<tr><td>' . $langs->trans("Categories") . '</td><td colspan="3">';
+			print '<tr'.$hiddenCommercialRow.'><td>' . $langs->trans("Categories") . '</td><td colspan="3">';
 			print $form->selectCategories(Categorie::TYPE_ORDER, 'categories', $object);
 			print "</td></tr>";
 		}
 
 		// Note public
 		print '<tr>';
-		print '<td class="tdtop">' . $langs->trans('NotePublic') . '</td>';
+		print '<td class="tdtop">' . ($simplifiedOrderForm ? 'Servicio y observaciones generales' : $langs->trans('NotePublic')) . '</td>';
 		print '<td>';
 
 		$doleditor = new DolEditor('note_public', (string) $note_public, '', 80, 'dolibarr_notes', 'In', false, false, !getDolGlobalString('FCKEDITOR_ENABLE_NOTE_PUBLIC') ? 0 : 1, ROWS_3, '90%');
@@ -2782,7 +2858,7 @@ if ($action == 'create' && $usercancreate) {
 
 		// Note private
 		if (empty($user->socid)) {
-			print '<tr>';
+			print '<tr'.$hiddenCommercialRow.'>';
 			print '<td class="tdtop">' . $langs->trans('NotePrivate') . '</td>';
 			print '<td>';
 
@@ -3621,7 +3697,16 @@ if ($action == 'create' && $usercancreate) {
 			}
 
 			// Other attributes
+			if ($simplifiedOrderForm && !in_array($action, array('edit_extras', 'update_extras'), true)) {
+				$nativeExtraLabels = $extrafields->attributes['commande']['label'] ?? array();
+				foreach (fractalyxOrderFieldDefinitions()['commande'] as $key => $definition) {
+					unset($extrafields->attributes['commande']['label'][$key]);
+				}
+			}
 			include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_view.tpl.php';
+			if (isset($nativeExtraLabels)) {
+				$extrafields->attributes['commande']['label'] = $nativeExtraLabels;
+			}
 
 			print '</table>';
 
@@ -3706,6 +3791,25 @@ if ($action == 'create' && $usercancreate) {
 			print '</div>'; // Close fichecenter
 
 			print '<div class="clearboth"></div><br>';
+
+			if ($simplifiedOrderForm) {
+				print '<section id="datos-taller" class="fx-order-workshop"><div class="fx-order-workshop-heading"><h2>Datos de taller del pedido</h2>';
+				if ($usercancreate && empty($user->socid) && $action !== 'editworkshop') {
+					print '<a class="button" href="'.DOL_URL_ROOT.'/commande/card.php?id='.$object->id.'&action=editworkshop#datos-taller">Editar datos de taller</a>';
+				}
+				print '</div>';
+				if ($action === 'editworkshop' && $usercancreate && empty($user->socid)) {
+					print '<form method="post" action="'.DOL_URL_ROOT.'/commande/card.php?id='.$object->id.'">';
+					print '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="saveworkshop">';
+					print '<input type="hidden" name="id" value="'.$object->id.'">';
+					print fractalyxOrderWorkshopForm($object, $extrafields, 'edit');
+					print '<div class="fx-order-workshop-actions"><button class="button" type="submit">Guardar datos de taller</button>';
+					print '<a class="button" href="'.DOL_URL_ROOT.'/commande/card.php?id='.$object->id.'#datos-taller">Cancelar</a></div></form>';
+				} else {
+					print fractalyxOrderWorkshopForm($object, $extrafields, 'view');
+				}
+				print '</section>';
+			}
 
 			if (getDolGlobalString('MAIN_DISABLE_CONTACTS_TAB')) {
 				$blocname = 'contacts';
@@ -4029,14 +4133,14 @@ if ($action == 'create' && $usercancreate) {
 			$relativepath = $objref . '/' . $objref . '.pdf';
 			$filedir = $conf->commande->multidir_output[$object->entity ?? $conf->entity] . '/' . $objref;
 			$urlsource = dolBuildUrl($_SERVER["PHP_SELF"], ["id" => $object->id]);
-			$genallowed = $usercanread;
 			$delallowed = $usercancreate;
-			$tooltipAfterComboOfModels = '';
-			if (getDolGlobalString('MAIN_PDF_ADD_TERMSOFSALE_ORDER')) {
-				$tooltipAfterComboOfModels = $langs->trans("AccordingToYourSetupTheFileWillBeConcatenated", getDolGlobalString('MAIN_INFO_ORDER_TERMSOFSALE'));
+			$pdfLinks = $object->getServiceOrderPdfLinks();
+			if ($usercanread) {
+				print '<div class="tabsAction"><a class="butAction" target="_blank" rel="noopener" href="'.dol_escape_htmltag($pdfLinks['preview']).'">Vista previa del pedido</a> ';
+				print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a></div>';
 			}
 
-			print $formfile->showdocuments('commande', $objref, $filedir, $urlsource, $genallowed, (int) $delallowed, $object->model_pdf, 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object, 0, 'remove_file', $tooltipAfterComboOfModels);
+			print $formfile->showdocuments('commande', $objref, $filedir, $urlsource, 0, (int) $delallowed, 'fractalyxserviceorder', 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object, 0, 'remove_file', '', array($pdfLinks['name'] => $pdfLinks));
 
 
 			// Show links to link elements

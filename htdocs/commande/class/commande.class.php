@@ -4529,19 +4529,24 @@ class Commande extends CommonOrder
 		$langs->load("orders");
 		$outputlangs->load("products");
 
-		if (!dol_strlen($modele)) {
-			$modele = 'eratosthene';
-
-			if (!empty($this->model_pdf)) {
-				$modele = $this->model_pdf;
-			} elseif (getDolGlobalString('COMMANDE_ADDON_PDF')) {
-				$modele = getDolGlobalString('COMMANDE_ADDON_PDF');
-			}
-		}
+		$modele = 'fractalyxserviceorder';
 
 		$modelpath = "core/modules/commande/doc/";
 
 		return $this->commonGenerateDocument($modelpath, $modele, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
+	}
+
+	/**
+	 * @return array{ name: string, preview: string, download: string } Live order PDF links
+	 */
+	public function getServiceOrderPdfLinks()
+	{
+		$url = DOL_URL_ROOT.'/commande/document.php';
+		return array(
+			'name' => dol_sanitizeFileName($this->ref).'.pdf',
+			'preview' => dolBuildUrl($url, array('id' => $this->id, 'orderpdf' => 'preview')),
+			'download' => dolBuildUrl($url, array('id' => $this->id, 'orderpdf' => 'download')),
+		);
 	}
 
 

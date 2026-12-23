@@ -210,6 +210,16 @@ if (empty($reshook)) {
 
 	include DOL_DOCUMENT_ROOT . '/core/actions_lineupdown.inc.php'; // Must be 'include', not 'include_once'
 
+	if ($action === 'setretentions' && $usercancreate && empty($user->socid) && $object->id > 0) {
+		if ($object->setRetentionMode(GETPOST('retention_mode', 'aZ09')) > 0) {
+			setEventMessages('Retenciones guardadas y total recalculado.', null, 'mesgs');
+			header('Location: '.DOL_URL_ROOT.'/comm/propal/card.php?id='.$object->id);
+			exit;
+		}
+		setEventMessages($object->error, $object->errors, 'errors');
+		$action = '';
+	}
+
 	// Action clone object
 	if ($action == 'confirm_clone' && $confirm == 'yes' && $usercancreate) {
 		if (!($socid > 0)) {
@@ -539,6 +549,12 @@ if (empty($reshook)) {
 		$datep = dol_mktime(12, 0, 0, GETPOSTINT('remonth'), GETPOSTINT('reday'), GETPOSTINT('reyear'));
 		$date_delivery = dol_mktime(12, 0, 0, GETPOSTINT('date_livraisonmonth'), GETPOSTINT('date_livraisonday'), GETPOSTINT('date_livraisonyear'));
 		$duration = GETPOSTINT('duree_validite');
+		$retentionMode = GETPOST('retention_mode', 'aZ09');
+		if ($retentionMode !== '' && !array_key_exists($retentionMode, Propal::getRetentionModes())) {
+			setEventMessages('Selecciona una modalidad de retenciones válida.', null, 'errors');
+			$action = 'create';
+			$error++;
+		}
 
 		if (empty($datep)) {
 			setEventMessages($langs->trans("ErrorFieldRequired", $langs->transnoentitiesnoconv("DatePropal")), null, 'errors');
@@ -636,6 +652,7 @@ if (empty($reshook)) {
 				}
 			}
 
+			$object->extraparams['fractalyx_retention_mode'] = $retentionMode ?: 'none';
 			if (!$error) {
 				if ($origin && $originid) {
 					// Parse element/subelement (ex: project_task)
@@ -2698,6 +2715,12 @@ if ($action == 'create') {
 		// Validaty duration
 		print '<tr class="field_duree_validitee"><td class="titlefieldcreate fieldrequired">' . $langs->trans("ValidityDuration") . '</td><td class="valuefieldcreate">' . img_picto('', 'clock', 'class="pictofixedwidth"') . '<input name="duree_validite" class="width50" value="' . (GETPOSTISSET('duree_validite') ? GETPOST('duree_validite', 'alphanohtml') : getDolGlobalString('PROPALE_VALIDITY_DURATION')) . '"> ' . $langs->trans("days") . '</td></tr>';
 
+		// Withholding choice
+		print '<tr><td><label for="retention_mode">Retenciones</label></td><td>';
+		print $form->selectarray('retention_mode', Propal::getRetentionModes(), GETPOST('retention_mode', 'aZ09') ?: 'none', 0, 0, 0, '', 0, 0, 0, '', 'maxwidth400');
+		print '<div class="opacitymedium">Elige la modalidad indicada para esta operación según el régimen fiscal. Se calcula sobre el subtotal después de descuentos.</div>';
+		print '</td></tr>';
+
 		// Terms of payment
 		print '<tr class="field_cond_reglement_id"><td class="nowrap">' . $langs->trans('PaymentConditionsShort') . '</td><td>';
 		print img_picto('', 'payment', 'class="pictofixedwidth"');
@@ -3440,6 +3463,29 @@ if ($action == 'create') {
 		print '</td>';
 		print '</tr>';
 
+		print '<tr><td><label for="retention_mode">Retenciones</label></td><td>';
+		$retentionModes = Propal::getRetentionModes();
+		$retentionMode = $object->getRetentionMode();
+		if ($object->status == Propal::STATUS_DRAFT && $usercancreate && empty($user->socid)) {
+			print '<form method="post" action="'.DOL_URL_ROOT.'/comm/propal/card.php?id='.$object->id.'">';
+			print '<input type="hidden" name="token" value="'.newToken().'">';
+			print '<input type="hidden" name="action" value="setretentions">';
+			print '<input type="hidden" name="id" value="'.$object->id.'">';
+			print $form->selectarray('retention_mode', $retentionModes, GETPOST('retention_mode', 'aZ09') ?: ($retentionMode ?: 'none'), 0, 0, 0, '', 0, 0, 0, '', 'maxwidth400');
+			print ' <button type="submit" class="button">Guardar retenciones</button>';
+			print '<div class="opacitymedium">Se recalculan los renglones y el total sobre el subtotal después de descuentos.</div>';
+			if ($retentionMode === '') {
+				print '<div class="opacitymedium">Esta cotización conserva sus impuestos actuales hasta que guardes una modalidad.</div>';
+			}
+			print '</form>';
+		} else {
+			print dol_escape_htmltag($retentionModes[$retentionMode] ?? 'Impuestos guardados en la cotización');
+			if ($usercancreate) {
+				print '<div class="opacitymedium">Para cambiar las retenciones, vuelve la cotización a borrador.</div>';
+			}
+		}
+		print '</td></tr>';
+
 		// Payment term
 		print '<tr><td>';
 		print '<table class="nobordernopadding centpercent"><tr><td>';
@@ -3710,24 +3756,26 @@ if ($action == 'create') {
 		}
 		print '</tr>';
 
-		if ($mysoc->localtax1_assuj == "1" || $object->total_localtax1 != 0) {
+		$retentionMode = $object->getRetentionMode();
+		$foreignRetentions = Propal::calculateRetentions((float) $object->multicurrency_total_ht, $retentionMode, (string) $object->multicurrency_code);
+		if ($retentionMode !== '' || $mysoc->localtax1_assuj == "1" || $object->total_localtax1 != 0) {
 			print '<tr>';
-			print '<td>' . $langs->transcountry("AmountLT1", $mysoc->country_code) . '</td>';
+			print '<td>' . ($retentionMode !== '' ? 'ISR retenido 1.25 %' : $langs->transcountry("AmountLT1", $mysoc->country_code)) . '</td>';
 			print '<td class="nowrap amountcard right" data-dol-field="total_localtax1">' . price($object->total_localtax1, 0, $langs, 1, -1, -1, $conf->currency) . '</td>';
 			if (isModEnabled("multicurrency") && ($object->multicurrency_code && $object->multicurrency_code != $conf->currency)) {
-				$object->multicurrency_total_localtax1 = price2num($object->total_localtax1 * $object->multicurrency_tx, 'MT');
+				$object->multicurrency_total_localtax1 = $retentionMode !== '' ? -$foreignRetentions['isr'] : price2num($object->total_localtax1 * $object->multicurrency_tx, 'MT');
 
 				print '<td class="nowrap amountcard right" data-dol-field="multicurrency_total_localtax1">' . price($object->multicurrency_total_localtax1, 0, $langs, 1, -1, -1, $object->multicurrency_code) . '</td>';
 			}
 			print '</tr>';
 		}
 
-		if ($mysoc->localtax2_assuj == "1" || $object->total_localtax2 != 0) {
+		if ($retentionMode !== '' || $mysoc->localtax2_assuj == "1" || $object->total_localtax2 != 0) {
 			print '<tr>';
-			print '<td>' . $langs->transcountry("AmountLT2", $mysoc->country_code) . '</td>';
+			print '<td>' . ($retentionMode !== '' ? 'IVA retenido 10.6667 %' : $langs->transcountry("AmountLT2", $mysoc->country_code)) . '</td>';
 			print '<td class="nowrap amountcard right" data-dol-field="total_localtax2">' . price($object->total_localtax2, 0, $langs, 1, -1, -1, $conf->currency) . '</td>';
 			if (isModEnabled("multicurrency") && ($object->multicurrency_code && $object->multicurrency_code != $conf->currency)) {
-				$object->multicurrency_total_localtax2 = price2num($object->total_localtax2 * $object->multicurrency_tx, 'MT');
+				$object->multicurrency_total_localtax2 = $retentionMode !== '' ? -$foreignRetentions['iva'] : price2num($object->total_localtax2 * $object->multicurrency_tx, 'MT');
 
 				print '<td class="nowrap amountcard right" data-dol-field="multicurrency_total_localtax2">' . price($object->multicurrency_total_localtax2, 0, $langs, 1, -1, -1, $object->multicurrency_code) . '</td>';
 			}

@@ -89,6 +89,13 @@ class modFractalyxServiceOrder extends DolibarrModules
 			}
 		}
 
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/fractalyxorder.lib.php';
+		$orderFieldsError = fractalyxEnsureOrderFields($this->db);
+		if ($orderFieldsError !== '') {
+			$this->error = $orderFieldsError;
+			return -1;
+		}
+
 		return $this->_init(array_merge($this->documentModelQueries(true), $this->quotationDictionaryQueries()), $options);
 	}
 

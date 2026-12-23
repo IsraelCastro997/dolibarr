@@ -1112,7 +1112,10 @@ class Propal extends CommonObject
 					$this->line_order(true, 'DESC');
 				}
 
-				$this->update_price(1, 'auto');
+				if ($this->update_price(1, 'auto') < 0) {
+					$this->db->rollback();
+					return -1;
+				}
 
 				// $this is Propal
 				// $this->fk_propal = $this->id;
@@ -1167,7 +1170,10 @@ class Propal extends CommonObject
 			$line->oldline = $staticline;
 
 			if ($line->delete($user) > 0) {
-				$this->update_price(1);
+				if ($this->update_price(1) < 0) {
+					$this->db->rollback();
+					return -1;
+				}
 
 				$this->db->commit();
 				return 1;
@@ -1292,6 +1298,7 @@ class Propal extends CommonObject
 		$sql .= ", fk_multicurrency";
 		$sql .= ", multicurrency_code";
 		$sql .= ", multicurrency_tx";
+		$sql .= ", extraparams";
 		$sql .= ") ";
 		$sql .= " VALUES (";
 		$sql .= ((int) $this->socid);
@@ -1324,6 +1331,7 @@ class Propal extends CommonObject
 		$sql .= ", ".(int) $this->fk_multicurrency;
 		$sql .= ", '".$this->db->escape($this->multicurrency_code)."'";
 		$sql .= ", ".(float) $this->multicurrency_tx;
+		$sql .= ", '".$this->db->escape(json_encode($this->extraparams ?: array()))."'";
 		$sql .= ")";
 
 		dol_syslog(get_class($this)."::create", LOG_DEBUG);
@@ -4144,6 +4152,170 @@ class Propal extends CommonObject
 	public function getLinesArray($sqlforgedfilters = '')
 	{
 		return $this->fetch_lines(0, 0, $sqlforgedfilters);
+	}
+
+	/**
+	 * @return array<string,string> Supported quotation withholding choices
+	 */
+	public static function getRetentionModes()
+	{
+		return array(
+			'none' => 'Sin retenciones',
+			'isr' => 'ISR retenido 1.25 %',
+			'isr_iva' => 'ISR retenido 1.25 % + IVA retenido 10.6667 %',
+		);
+	}
+
+	/**
+	 * @return string Selected mode, or an empty string for legacy quotations
+	 */
+	public function getRetentionMode()
+	{
+		return $this->extraparams['fractalyx_retention_mode'] ?? '';
+	}
+
+	/**
+	 * Calculate positive withholding amounts on the discounted tax-exclusive base.
+	 *
+	 * @param float $base Tax-exclusive amount
+	 * @param string $mode Withholding choice
+	 * @param string $currency Foreign currency code, or empty for base currency
+	 * @return array{isr:float,iva:float} Rounded withholding amounts
+	 */
+	public static function calculateRetentions($base, $mode, $currency = '')
+	{
+		$rounding = $currency !== '' ? 'CT' : 'MT';
+		return array(
+			'isr' => in_array($mode, array('isr', 'isr_iva'), true) ? (float) price2num($base * 0.0125, $rounding, 1, $currency) : 0.0,
+			'iva' => $mode === 'isr_iva' ? (float) price2num($base * 0.106667, $rounding, 1, $currency) : 0.0,
+		);
+	}
+
+	/**
+	 * Save a draft quotation's withholding choice and recalculate its lines atomically.
+	 *
+	 * @param string $mode Withholding choice
+	 * @return int Positive on success, negative on error
+	 */
+	public function setRetentionMode($mode)
+	{
+		if (!array_key_exists($mode, self::getRetentionModes()) || $this->id <= 0) {
+			$this->error = 'Selecciona una modalidad de retenciones válida.';
+			return -1;
+		}
+		$this->db->begin();
+		$queryParams = 'SELECT fk_statut, extraparams FROM '.MAIN_DB_PREFIX.'propal WHERE rowid = '.((int) $this->id).' FOR UPDATE';
+		$result = $this->db->query($queryParams);
+		$record = $result ? $this->db->fetch_object($result) : null;
+		if (!$record || (int) $record->fk_statut !== self::STATUS_DRAFT) {
+			$this->error = $record ? 'Vuelve la cotización a borrador para cambiar sus retenciones.' : $this->db->lasterror();
+			$this->db->rollback();
+			return -1;
+		}
+		$previousOptions = $this->extraparams;
+		$options = !empty($record->extraparams) ? (array) json_decode($record->extraparams, true) : array();
+		$options['fractalyx_retention_mode'] = $mode;
+		$queryParams = "UPDATE ".MAIN_DB_PREFIX."propal SET extraparams = '".$this->db->escape(json_encode($options))."' WHERE rowid = ".((int) $this->id);
+		if (!$this->db->query($queryParams)) {
+			$this->error = $this->db->lasterror();
+			$this->db->rollback();
+			return -1;
+		}
+		$this->extraparams = $options;
+		if ($this->update_price(1) < 0) {
+			$this->extraparams = $previousOptions;
+			$this->db->rollback();
+			return -1;
+		}
+		$this->db->commit();
+		return 1;
+	}
+
+	/**
+	 * Keep native line taxes and document totals consistent with the saved choice.
+	 *
+	 * @param int $excludesomelines Exclude subtotal and title lines
+	 * @param string $roundingadjust Native rounding mode
+	 * @param int $nodatabaseupdate Calculate without saving
+	 * @param ?Societe $seller Seller
+	 * @return int Positive on success, negative on error
+	 */
+	public function update_price($excludesomelines = 0, $roundingadjust = 'auto', $nodatabaseupdate = 0, $seller = null)
+	{
+		if ($nodatabaseupdate || $this->id <= 0) {
+			return parent::update_price($excludesomelines, $roundingadjust, $nodatabaseupdate, $seller);
+		}
+		$this->db->begin();
+		$queryParams = 'SELECT extraparams FROM '.MAIN_DB_PREFIX.'propal WHERE rowid = '.((int) $this->id).' FOR UPDATE';
+		$result = $this->db->query($queryParams);
+		$record = $result ? $this->db->fetch_object($result) : null;
+		if (!$record) {
+			$this->error = $this->db->lasterror();
+			$this->db->rollback();
+			return -1;
+		}
+		$this->extraparams = !empty($record->extraparams) ? (array) json_decode($record->extraparams, true) : array();
+		$mode = $this->getRetentionMode();
+		if (array_key_exists($mode, self::getRetentionModes()) && $this->synchronizeRetentions($mode) < 0) {
+			$this->db->rollback();
+			return -1;
+		}
+		$result = parent::update_price($excludesomelines, $roundingadjust, $nodatabaseupdate, $seller);
+		if ($result < 0) {
+			$this->db->rollback();
+			return $result;
+		}
+		$this->db->commit();
+		return $result;
+	}
+
+	/**
+	 * Allocate rounded document withholdings across native tax fields on each line.
+	 *
+	 * @param string $mode Withholding choice
+	 * @return int Positive on success, negative on error
+	 */
+	private function synchronizeRetentions($mode)
+	{
+		$queryParams = 'SELECT rowid, total_ht, total_tva, multicurrency_total_ht, multicurrency_total_tva FROM '.MAIN_DB_PREFIX.'propaldet';
+		$queryParams .= ' WHERE fk_propal = '.((int) $this->id).' AND product_type <> 9 ORDER BY rowid FOR UPDATE';
+		$result = $this->db->query($queryParams);
+		if (!$result) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$lines = array();
+		while ($line = $this->db->fetch_object($result)) {
+			$lines[] = $line;
+		}
+		$this->db->free($result);
+		$base = 0.0;
+		$foreignBase = 0.0;
+		$previous = array('isr' => 0.0, 'iva' => 0.0);
+		$foreignPrevious = $previous;
+		foreach ($lines as $line) {
+			$base += (float) $line->total_ht;
+			$foreignBase += (float) $line->multicurrency_total_ht;
+			$current = self::calculateRetentions($base, $mode);
+			$foreignCurrent = self::calculateRetentions($foreignBase, $mode, (string) $this->multicurrency_code);
+			$isr = (float) price2num($current['isr'] - $previous['isr'], 'MT');
+			$iva = (float) price2num($current['iva'] - $previous['iva'], 'MT');
+			$total = (float) price2num((float) $line->total_ht + (float) $line->total_tva - $isr - $iva, 'MT');
+			$foreignTotal = (float) price2num((float) $line->multicurrency_total_ht + (float) $line->multicurrency_total_tva
+				- ($foreignCurrent['isr'] - $foreignPrevious['isr']) - ($foreignCurrent['iva'] - $foreignPrevious['iva']), 'CT', 1, (string) $this->multicurrency_code);
+			$queryParams = 'UPDATE '.MAIN_DB_PREFIX.'propaldet SET localtax1_tx = '.($mode === 'none' ? 0 : -1.25);
+			$queryParams .= ', localtax2_tx = '.($mode === 'isr_iva' ? -10.6667 : 0).", localtax1_type = '1', localtax2_type = '1'";
+			$queryParams .= ', total_localtax1 = '.(-$isr).', total_localtax2 = '.(-$iva);
+			$queryParams .= ', total_ttc = '.$total.', multicurrency_total_ttc = '.$foreignTotal;
+			$queryParams .= ' WHERE rowid = '.((int) $line->rowid).' AND fk_propal = '.((int) $this->id);
+			if (!$this->db->query($queryParams)) {
+				$this->error = $this->db->lasterror();
+				return -1;
+			}
+			$previous = $current;
+			$foreignPrevious = $foreignCurrent;
+		}
+		return 1;
 	}
 
 	/**
