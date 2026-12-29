@@ -4138,7 +4138,11 @@ if ($action == 'create' && $usercancreate) {
 			$pdfLinks = $object->getServiceOrderPdfLinks();
 			if ($usercanread) {
 				print '<div class="tabsAction"><a class="butAction" target="_blank" rel="noopener" href="'.dol_escape_htmltag($pdfLinks['preview']).'">Vista previa del pedido</a> ';
-				print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a></div>';
+				print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a>';
+				if ($usercancreate && empty($user->socid)) {
+					print '<a class="butAction" href="'.DOL_URL_ROOT.'/commande/printsetup.php?id='.$object->id.'">Ajustar impresión</a>';
+				}
+				print '</div>';
 			}
 
 			print $formfile->showdocuments('commande', $objref, $filedir, $urlsource, 0, (int) $delallowed, 'fractalyxserviceorder', 1, 0, 0, 28, 0, '', '', '', $soc->default_lang, '', $object, 0, 'remove_file', '', array($pdfLinks['name'] => $pdfLinks));

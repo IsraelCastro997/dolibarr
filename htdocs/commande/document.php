@@ -203,7 +203,11 @@ if ($id > 0 || !empty($ref)) {
 
 		$pdfLinks = $object->getServiceOrderPdfLinks();
 		print '<div class="tabsAction"><a class="butAction" target="_blank" rel="noopener" href="'.dol_escape_htmltag($pdfLinks['preview']).'">Vista previa del pedido</a> ';
-		print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a></div>';
+		print '<a class="butAction" href="'.dol_escape_htmltag($pdfLinks['download']).'">Descargar PDF</a>';
+		if ($user->hasRight('commande', 'creer') && empty($user->socid)) {
+			print '<a class="butAction" href="'.DOL_URL_ROOT.'/commande/printsetup.php?id='.$object->id.'">Ajustar impresión</a>';
+		}
+		print '</div>';
 
 		$modulepart = 'commande';
 		$permissiontoadd = $user->hasRight('commande', 'creer');
