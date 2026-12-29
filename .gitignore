@@ -13,6 +13,8 @@ default.properties
 .gitmodules
 /.project
 /.pydevproject
+/.vscode
+.env
 .DS_Store
 *.iml
 *.orig
@@ -127,4 +129,3 @@ docs/superpowers/
 # Local notes on the Fractalyx menu
 /MENUS-OCULTOS.local.md
 /PEDIDOS-SIMPLIFICADOS.local.md
-config.bat
