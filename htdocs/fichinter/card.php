@@ -1107,7 +1107,7 @@ if (isModEnabled('project')) {
 
 $title = $object->ref . " - " . $langs->trans('Card');
 if ($action == 'create') {
-	$title = $langs->trans("NewIntervention");
+	$title = 'Nueva remisión';
 }
 $help_url = 'EN:Module_Interventions|FR:Module_Fiches_d\'interventions';
 
@@ -1121,7 +1121,10 @@ if ($action == 'create') {
 	}
 	$projectid = GETPOSTINT('projectid');
 
-	print load_fiche_titre($langs->trans("NewIntervention"), '', 'intervention');
+	print load_fiche_titre('Nueva remisión', '', 'intervention');
+	if (empty($origin) && empty($originid)) {
+		print '<p>Selecciona al cliente y crea el borrador. Después podrás añadir productos y descargar la remisión.</p>';
+	}
 
 	if ($error > 0) {
 		dol_htmloutput_errors($mesg);
@@ -1349,7 +1352,7 @@ if ($action == 'create') {
 
 	print dol_get_fiche_end();
 
-	print $form->buttonsSaveCancel("CreateDraftIntervention");
+	print $form->buttonsSaveCancel('Crear borrador de remisión');
 
 	// Show origin lines
 	if (!empty($origin) && !empty($originid) && is_object($objectsrc) && !getDolGlobalInt('FICHINTER_DISABLE_DETAILS')) {

@@ -230,12 +230,7 @@ class pdf_fractalyx extends pdf_cyan
 		}
 		$totals['TOTAL '.$currency] = $object->{$prefix.'ttc'};
 		$note = trim(dol_string_nohtmltag((string) $object->note_public, 0));
-		$retentionNotices = array(
-			'none' => 'NOTA: ESTA COTIZACIÓN NO INCLUYE RETENCIONES. EL TOTAL CONSIDERA EL SUBTOTAL Y EL IVA TRASLADADO INDICADO.',
-			'isr' => 'NOTA: SE DESCUENTA ISR RETENIDO DEL 1.25 % SOBRE EL SUBTOTAL. TOTAL = SUBTOTAL + IVA TRASLADADO - ISR RETENIDO.',
-			'isr_iva' => 'NOTA: SE DESCUENTA ISR DEL 1.25 % E IVA RETENIDO DEL 10.6667 % SOBRE EL SUBTOTAL. TOTAL = SUBTOTAL + IVA TRASLADADO - ISR RETENIDO - IVA RETENIDO.',
-		);
-		$retentionNotice = $retentionNotices[$retentionMode] ?? 'NOTA: EL TOTAL CONSIDERA LOS IMPUESTOS Y LAS RETENCIONES GUARDADOS EN ESTA COTIZACIÓN.';
+		$retentionNotice = 'NOTA: EL ISR SOLO SE TOMA EN CUENTA PARA LAS PERSONAS MORALES, NO SE APLICA EN PERSONAS FÍSICAS. PARA PERSONAS FÍSICAS SOLO SE TOMARÁ EL SUBTOTAL Y EL IVA.';
 		$pdf->Ln(1);
 		$pdf->SetFont('', '', 9);
 		$html = '<table cellpadding="2"><tr nobr="true"><td width="65%" bgcolor="#fff500">'

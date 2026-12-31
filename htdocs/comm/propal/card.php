@@ -2678,7 +2678,7 @@ if ($action == 'create') {
 		print '</tr>' . "\n";
 
 		// Reference of proposal on customer side
-		if (getDolGlobalString('MAIN_ASK_CUSTOMER_REF_OF_PROPOSAL_AT_CREATION')) {
+		if (getDolGlobalInt('FRACTALYX_PROPOSAL_SHOW_REFERENCE_AND_TAGS') && getDolGlobalString('MAIN_ASK_CUSTOMER_REF_OF_PROPOSAL_AT_CREATION')) {
 			print '<tr class="field_ref_client"><td class="titlefieldcreate">';
 			print $form->textwithpicto($langs->trans('RefCustomer'), $langs->trans('RefOfOnCustomerSide', $langs->transnoentitiesnoconv("Proposal")));
 			print '</td><td class="valuefieldcreate">';
@@ -2815,7 +2815,7 @@ if ($action == 'create') {
 			print $form->select_incoterms((!empty($soc->fk_incoterms) ? $soc->fk_incoterms : ''), (!empty($soc->location_incoterms) ? $soc->location_incoterms : ''));
 			print '</td></tr>';
 		}
-		if (isModEnabled('category')) {
+		if (getDolGlobalInt('FRACTALYX_PROPOSAL_SHOW_REFERENCE_AND_TAGS') && isModEnabled('category')) {
 			// Categories
 			print '<tr><td>'.$langs->trans("Categories").'</td><td colspan="3">';
 			print $form->selectCategories(Categorie::TYPE_PROPOSAL, 'categories', $object);
@@ -3314,10 +3314,13 @@ if ($action == 'create') {
 
 	$morehtmlref = '<div class="refidno">';
 	// Ref customer
-	$morehtmlref .= $form->editfieldkey("RefCustomer", 'ref_client', $object->ref_client, $object, $usercancreate, 'string', '', 0, 1);
-	$morehtmlref .= $form->editfieldval("RefCustomer", 'ref_client', $object->ref_client, $object, $usercancreate, 'string' . (isset($conf->global->THIRDPARTY_REF_INPUT_SIZE) ? ':' . getDolGlobalString('THIRDPARTY_REF_INPUT_SIZE') : ''), '', null, null, '', 1);
+	if (getDolGlobalInt('FRACTALYX_PROPOSAL_SHOW_REFERENCE_AND_TAGS')) {
+		$morehtmlref .= $form->editfieldkey("RefCustomer", 'ref_client', $object->ref_client, $object, $usercancreate, 'string', '', 0, 1);
+		$morehtmlref .= $form->editfieldval("RefCustomer", 'ref_client', $object->ref_client, $object, $usercancreate, 'string' . (isset($conf->global->THIRDPARTY_REF_INPUT_SIZE) ? ':' . getDolGlobalString('THIRDPARTY_REF_INPUT_SIZE') : ''), '', null, null, '', 1);
+		$morehtmlref .= '<br>';
+	}
 	// Thirdparty
-	$morehtmlref .= '<br>' . $soc->getNomUrl(1, 'customer');
+	$morehtmlref .= $soc->getNomUrl(1, 'customer');
 	if (!getDolGlobalString('MAIN_DISABLE_OTHER_LINK') && $soc->id > 0) {
 		$morehtmlref .= ' (<a href="' . DOL_URL_ROOT . '/comm/propal/list.php?socid=' . ((int) $soc->id) . '">' . $langs->trans("OtherProposals") . '</a>)';
 	}
@@ -3702,7 +3705,7 @@ if ($action == 'create') {
 		}
 
 		// Categories
-		if (isModEnabled('category')) {
+		if (getDolGlobalInt('FRACTALYX_PROPOSAL_SHOW_REFERENCE_AND_TAGS') && isModEnabled('category')) {
 			print '<tr><td>';
 			print '<table class="nobordernopadding centpercent"><tr><td>';
 			print $langs->trans("Categories");
